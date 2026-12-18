@@ -24,7 +24,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { apiFetch, getStoredToken } from '../lib/api';
+import { API_BASE, apiFetch, getStoredToken } from '../lib/api';
 
 export default function AdminPage() {
   const queryClient = useQueryClient();
@@ -208,8 +208,8 @@ export default function AdminPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-exam-configs'] }),
   });
 
-  async function downloadWithAuth(url, filename) {
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${getStoredToken()}` } });
+  async function downloadWithAuth(path, filename) {
+    const res = await fetch(`${API_BASE}${path}`, { headers: { Authorization: `Bearer ${getStoredToken()}` } });
     const blob = await res.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -706,13 +706,13 @@ export default function AdminPage() {
             </div>
             <div className="flex flex-wrap gap-2">
               <button
-                onClick={() => downloadWithAuth('/api/admin/questions/template', 'exaboost_question_template.xlsx')}
+                onClick={() => downloadWithAuth('/admin/questions/template', 'exaboost_question_template.xlsx')}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
               >
                 <Download className="w-4 h-4" /> Download Template
               </button>
               <button
-                onClick={() => downloadWithAuth('/api/admin/questions/export', 'exaboost_question_bank.xlsx')}
+                onClick={() => downloadWithAuth('/admin/questions/export', 'exaboost_question_bank.xlsx')}
                 className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold inline-flex items-center gap-1.5"
               >
                 <Download className="w-4 h-4" /> Export Bank (.xlsx)
