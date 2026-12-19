@@ -231,12 +231,12 @@ export default function CoursesPage() {
               <p className="text-xs sm:text-sm text-white/85 mt-1 max-w-xl">
                 {course.description}
               </p>
-              <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold text-white/90">
-                <span>{chapters.length} Chapters</span>
-                <span>•</span>
-                <span>{courseDetail?.stats?.totalPublished || 0} Questions</span>
-                <span>•</span>
-                <span>{totalAttemptsInCourse > 0 ? `${courseAccuracy}% Accuracy` : 'Ready to Start'}</span>
+              <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-white/95">
+                <span className="px-2.5 py-0.5 rounded-full bg-white/15">{chapters.length} Chapters</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-white/15">{courseDetail?.stats?.totalPublished || 0} Questions</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-white/15">
+                  {totalAttemptsInCourse > 0 ? `${courseAccuracy}% Accuracy` : 'Ready to Start'}
+                </span>
               </div>
             </div>
           </div>

@@ -194,12 +194,15 @@ async function main() {
     });
   }
 
-  // 4. Default Admin and Student accounts
-  const adminPass = await bcrypt.hash('Admin@1234', 10);
+  // 4. Default Admin account (username: wale)
+  const adminPass = await bcrypt.hash('Wale@123', 10);
   const admin = await prisma.user.upsert({
     where: { email: 'admin@thinkprep.edu' },
     create: {
-      fullName: 'ThinkPrep Administrator',
+      username: 'wale',
+      fullName: 'Wale Solomon',
+      firstName: 'Wale',
+      lastName: 'Solomon',
       email: 'admin@thinkprep.edu',
       passwordHash: adminPass,
       role: 'ADMIN',
@@ -207,22 +210,13 @@ async function main() {
       departmentId: department.id,
       academicYearId: academicYear.id,
     },
-    update: {},
-  });
-
-  const studentPass = await bcrypt.hash('Student@1234', 10);
-  await prisma.user.upsert({
-    where: { email: 'student@thinkprep.edu' },
-    create: {
-      fullName: 'Freshman Student',
-      email: 'student@thinkprep.edu',
-      passwordHash: studentPass,
-      role: 'STUDENT',
-      universityId: university.id,
-      departmentId: department.id,
-      academicYearId: academicYear.id,
+    update: {
+      username: 'wale',
+      fullName: 'Wale Solomon',
+      firstName: 'Wale',
+      lastName: 'Solomon',
+      passwordHash: adminPass,
     },
-    update: {},
   });
 
   // 5. Initial 5 dynamic courses (only Logic has prepared content right now)

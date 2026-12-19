@@ -185,22 +185,22 @@ export default function Layout() {
 
           <div className="flex items-center gap-3">
             {user?.role === 'STUDENT' && (
-              <div className="px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5">
-                <Flame className="w-3.5 h-3.5 text-amber-500" />
+              <div className="px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                <Flame className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                 <span>{user.currentStreak}d Streak</span>
               </div>
             )}
 
             <button
               onClick={toggleTheme}
-              className="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+              className="p-2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shrink-0"
               aria-label="Toggle theme"
             >
               {dark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
             </button>
 
-            <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200 dark:border-slate-800">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-extrabold text-xs flex items-center justify-center border border-blue-400">
+            <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200 dark:border-slate-800 shrink-0">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-extrabold text-xs flex items-center justify-center border border-blue-400 shrink-0">
                 {(user?.fullName || 'U')
                   .split(' ')
                   .map((p) => p[0])
@@ -209,7 +209,7 @@ export default function Layout() {
                   .toUpperCase()}
               </div>
               <div className="text-left">
-                <div className="text-xs font-bold text-slate-900 dark:text-white leading-none">
+                <div className="text-xs font-bold text-slate-900 dark:text-white leading-none whitespace-nowrap">
                   {user?.fullName}
                 </div>
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{user?.role}</div>

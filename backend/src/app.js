@@ -14,9 +14,24 @@ const app = express();
 app.set('trust proxy', 1);
 
 app.use(helmet());
+const allowedOrigins = process.env.CLIENT_URL
+  ? process.env.CLIENT_URL.split(',').map((s) => s.trim().replace(/\/$/, ''))
+  : ['http://localhost:5173', 'http://localhost:5174'];
+
 app.use(
   cors({
-    origin: process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',') : ['http://localhost:5173', 'http://localhost:5174'],
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      const clean = origin.replace(/\/$/, '');
+      if (
+        allowedOrigins.includes(clean) ||
+        /^https:\/\/examboost([a-z0-9-]+)?\.vercel\.app$/i.test(clean) ||
+        /^http:\/\/localhost:\d+$/.test(clean)
+      ) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
     credentials: true,
   })
 );

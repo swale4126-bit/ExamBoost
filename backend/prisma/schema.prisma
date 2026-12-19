@@ -117,6 +117,7 @@ model Semester {
 
 model User {
   id                      String                     @id @default(cuid())
+  username                String?                    @unique
   fullName                String
   firstName               String?
   lastName                String?

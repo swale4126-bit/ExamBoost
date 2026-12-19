@@ -418,11 +418,11 @@ export default function ExamRunnerPage() {
               <div className="text-xs font-semibold text-blue-600 dark:text-blue-400 truncate">
                 {attempt.course?.title} › {attempt.title}
               </div>
-              <div className="flex items-center gap-3 mt-1">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-1">
                 <span className="px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold">
                   Question {currentIndex + 1} of {questions.length}
                 </span>
-                <div className="w-32 sm:w-52 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div className="w-24 sm:w-52 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                   <div
                     className="h-full bg-emerald-500 transition-all"
                     style={{ width: `${completionPct}%` }}

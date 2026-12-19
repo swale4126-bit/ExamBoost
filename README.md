@@ -38,10 +38,6 @@ npm run dev
 ```
 Open `http://localhost:5173`.
 
-## Default Seeded Accounts
-- **Student**: `student@thinkprep.edu` / `Student@1234`
-- **Administrator**: `admin@thinkprep.edu` / `Admin@1234`
-
 ## Adding Future Courses & Question Banks (Zero Code Changes)
 1. Sign in as an **Administrator** and open **Admin Console → Courses, Chapters & Topics**.
 2. Create any University, Department, Academic Year, Course, Chapter, or Topic (including prerequisite links).

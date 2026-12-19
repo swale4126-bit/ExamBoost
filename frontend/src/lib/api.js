@@ -1,4 +1,5 @@
-export const API_BASE = `${(import.meta.env.VITE_API_URL || '').replace(/\/$/, '')}/api`;
+const configuredApi = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
+export const API_BASE = configuredApi ? `${configuredApi}/api` : '/api';
 
 export function getStoredToken() {
   return localStorage.getItem('exaboost_token');
@@ -19,14 +20,28 @@ export async function apiFetch(path, options = {}) {
     ...(options.headers || {}),
   };
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-    body:
-      options.body && !isFormData && typeof options.body !== 'string'
-        ? JSON.stringify(options.body)
-        : options.body,
-  });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+      body:
+        options.body && !isFormData && typeof options.body !== 'string'
+          ? JSON.stringify(options.body)
+          : options.body,
+    });
+  } catch {
+    const isProdBrowser =
+      typeof window !== 'undefined' && !window.location.hostname.includes('localhost');
+    if (isProdBrowser && !configuredApi) {
+      throw new Error(
+        'Backend URL is not configured (VITE_API_URL is missing in Vercel Environment Variables).'
+      );
+    }
+    throw new Error(
+      'Unable to reach the server. If hosted on Render Free Tier, wait 30–50 seconds for the server to wake up and try again.'
+    );
+  }
 
   if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/register')) {
     setStoredToken(null);

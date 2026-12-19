@@ -7,10 +7,10 @@ import {
   Brain,
   GraduationCap,
   Lock,
-  Phone,
   Rocket,
   Sparkles,
   Trophy,
+  User,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -39,7 +39,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-[#0b1b4d] via-[#1739a8] to-[#2e5ef2]">
       <div className="w-full max-w-5xl rounded-3xl overflow-hidden shadow-2xl grid grid-cols-1 lg:grid-cols-12 bg-white dark:bg-slate-900">
-        {/* Left Deep Royal-Blue Showcase (No personal photo) */}
+        {/* Left Deep Royal-Blue Showcase */}
         <div className="lg:col-span-6 p-7 sm:p-9 bg-gradient-to-br from-[#0c1d52] via-[#1738a3] to-[#2855e8] text-white flex flex-col justify-between relative overflow-hidden">
           <div>
             <Link to="/" className="inline-flex items-center gap-2.5 mb-6">
@@ -92,7 +92,7 @@ export default function LoginPage() {
               <div className="text-xs">
                 <div className="font-bold text-white">Ready for Conceptual Excellence</div>
                 <div className="text-blue-200 mt-0.5">
-                  Practice Logic & Critical Thinking across Topic, Inter-Topic, Inter-Chapter, and Mock Modes.
+                  Practice Logic &amp; Critical Thinking across Topic, Inter-Topic, Inter-Chapter, and Mock Modes.
                 </div>
               </div>
             </div>
@@ -122,7 +122,7 @@ export default function LoginPage() {
           <div className="text-center mb-6">
             <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">Welcome Back!</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Sign in with your phone number or email to continue
+              Sign in with your full name and password
             </p>
             <div className="w-14 h-1 rounded-full bg-gradient-to-r from-blue-600 to-violet-600 mx-auto mt-3" />
           </div>
@@ -135,13 +135,13 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="relative">
-              <Phone className="w-4 h-4 text-blue-600 absolute left-3.5 top-3.5" />
+              <User className="w-4 h-4 text-blue-600 absolute left-3.5 top-3.5" />
               <input
                 type="text"
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="Phone Number or Email"
+                placeholder="Full Name (e.g. First Last)"
                 className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
@@ -173,12 +173,6 @@ export default function LoginPage() {
             <Link to="/register" className="font-bold text-blue-600 dark:text-blue-400 hover:underline">
               Register Now →
             </Link>
-          </div>
-
-          <div className="mt-5 p-3 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 text-xs text-slate-600 dark:text-slate-300 space-y-1">
-            <div className="font-semibold text-slate-700 dark:text-slate-200">Default Accounts:</div>
-            <div>Student: <code>student@thinkprep.edu</code> / <code>Student@1234</code></div>
-            <div>Admin: <code>admin@thinkprep.edu</code> / <code>Admin@1234</code></div>
           </div>
         </div>
       </div>

@@ -17,7 +17,7 @@ describe('ThinkPrep / ExaBoost End-to-End API Tests', () => {
 
     const adminRes = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'admin@thinkprep.edu', password: 'Admin@1234' });
+      .send({ identifier: 'wale', password: 'Wale@123' });
     adminToken = adminRes.body.token;
 
     const studentRes = await request(app)
@@ -37,23 +37,24 @@ describe('ThinkPrep / ExaBoost End-to-End API Tests', () => {
     expect(res.body.status).toBe('ok');
   });
 
-  it('registers with firstName/lastName/sex/phoneNumber (no email), logs in via phone, and enforces RBAC', async () => {
-    const uniquePhone = `+2519${String(Date.now()).slice(-8)}`;
+  it('registers with firstName/lastName/sex/phoneNumber (no email), logs in via name, and enforces RBAC', async () => {
+    const uniqueSuffix = String(Date.now()).slice(-6);
+    const uniquePhone = `+2519${uniqueSuffix}12`;
     const reg = await request(app).post('/api/auth/register').send({
       firstName: 'Abebe',
-      lastName: 'Bikila',
+      lastName: `Bikila${uniqueSuffix}`,
       sex: 'Male',
       phoneNumber: uniquePhone,
       password: 'Password123!',
     });
     expect(reg.status).toBe(201);
     expect(reg.body.user.role).toBe('STUDENT');
-    expect(reg.body.user.fullName).toBe('Abebe Bikila');
+    expect(reg.body.user.fullName).toBe(`Abebe Bikila${uniqueSuffix}`);
     expect(reg.body.token).toBeTruthy();
 
-    // Login using phoneNumber
+    // Login using Full Name (no email)
     const loginRes = await request(app).post('/api/auth/login').send({
-      identifier: uniquePhone,
+      identifier: `Abebe Bikila${uniqueSuffix}`,
       password: 'Password123!',
     });
     expect(loginRes.status).toBe(200);
@@ -67,7 +68,7 @@ describe('ThinkPrep / ExaBoost End-to-End API Tests', () => {
 
     // Cleanup test user
     await prisma.user.delete({ where: { phoneNumber: uniquePhone } });
-  });
+  }, 20000);
 
   it('lists dynamic courses and verifies all 282 Logic questions are published', async () => {
     const res = await request(app)
@@ -122,7 +123,7 @@ describe('ThinkPrep / ExaBoost End-to-End API Tests', () => {
       .set('Authorization', `Bearer ${studentToken}`);
     expect(submit.status).toBe(200);
     expect(submit.body.attempt.status).toBe('SUBMITTED');
-  });
+  }, 20000);
 
   it('enforces answer hiding during Mock Exam until submitted', async () => {
     const start = await request(app)

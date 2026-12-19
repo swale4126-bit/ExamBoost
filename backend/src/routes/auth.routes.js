@@ -32,12 +32,14 @@ const registerSchema = z
 const loginSchema = z
   .object({
     identifier: z.string().trim().min(1).optional(),
+    name: z.string().trim().min(1).optional(),
+    username: z.string().trim().min(1).optional(),
     email: z.string().trim().min(1).optional(),
     phoneNumber: z.string().trim().min(1).optional(),
     password: z.string().min(1),
   })
-  .refine((d) => d.identifier || d.email || d.phoneNumber, {
-    message: 'Phone number or email is required',
+  .refine((d) => d.identifier || d.name || d.username || d.email || d.phoneNumber, {
+    message: 'Name or username is required',
   });
 
 function normalizePhone(raw) {
@@ -127,23 +129,45 @@ router.post('/register', async (req, res, next) => {
 router.post('/login', async (req, res, next) => {
   try {
     const data = loginSchema.parse(req.body);
-    const rawId = (data.identifier || data.email || data.phoneNumber || '').trim();
+    const rawId = (data.identifier || data.name || data.username || data.email || data.phoneNumber || '').trim();
+
+    let candidates = [];
+    if (rawId.includes('@')) {
+      const byEmail = await prisma.user.findUnique({ where: { email: rawId.toLowerCase() } });
+      if (byEmail) candidates.push(byEmail);
+    } else {
+      const byUsername = await prisma.user.findFirst({
+        where: { username: { equals: rawId, mode: 'insensitive' } },
+      });
+      if (byUsername) candidates.push(byUsername);
+
+      if (candidates.length === 0) {
+        const byName = await prisma.user.findMany({
+          where: { fullName: { equals: rawId.replace(/\s+/g, ' '), mode: 'insensitive' } },
+        });
+        candidates.push(...byName);
+      }
+
+      if (candidates.length === 0 && /^[+\d\s\-()]{7,}$/.test(rawId)) {
+        const byPhone = await prisma.user.findUnique({
+          where: { phoneNumber: normalizePhone(rawId) },
+        });
+        if (byPhone) candidates.push(byPhone);
+      }
+    }
 
     let user = null;
-    if (rawId.includes('@')) {
-      user = await prisma.user.findUnique({ where: { email: rawId.toLowerCase() } });
-    } else {
-      const normPhone = normalizePhone(rawId);
-      user = await prisma.user.findUnique({ where: { phoneNumber: normPhone } });
+    for (const candidate of candidates) {
+      if (!candidate.isActive) continue;
+      const valid = await bcrypt.compare(data.password, candidate.passwordHash);
+      if (valid) {
+        user = candidate;
+        break;
+      }
     }
 
-    if (!user || !user.isActive) {
-      throw new AppError('Invalid phone number/email or password', 401);
-    }
-
-    const valid = await bcrypt.compare(data.password, user.passwordHash);
-    if (!valid) {
-      throw new AppError('Invalid phone number/email or password', 401);
+    if (!user) {
+      throw new AppError('Invalid name/username or password', 401);
     }
 
     if (user.role === 'STUDENT') {
