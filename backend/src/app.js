@@ -8,6 +8,7 @@ import coursesRoutes from './routes/courses.routes.js';
 import examsRoutes from './routes/exams.routes.js';
 import analyticsRoutes from './routes/analytics.routes.js';
 import adminRoutes from './routes/admin.routes.js';
+import revisionRoutes from './routes/revision.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -54,6 +55,7 @@ app.use('/api/courses', coursesRoutes);
 app.use('/api/exams', examsRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/revision', revisionRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'API endpoint not found' });

@@ -23,8 +23,10 @@ import {
   ShieldCheck,
   Trash2,
   Upload,
+  Users,
 } from 'lucide-react';
 import { API_BASE, apiFetch, getStoredToken } from '../lib/api';
+import AdminStudentsTab from '../components/AdminStudentsTab';
 
 export default function AdminPage() {
   const queryClient = useQueryClient();
@@ -266,6 +268,7 @@ export default function AdminPage() {
       <div className="flex flex-wrap gap-2">
         {[
           { id: 'overview', label: 'Analytics Overview', icon: BookOpen },
+          { id: 'students', label: 'Students & Activity', icon: Users },
           { id: 'courses', label: 'Courses, Chapters & Topics', icon: FolderTree },
           { id: 'questions', label: 'Question Bank', icon: Edit3 },
           { id: 'import', label: 'Bulk Import & Export', icon: FileSpreadsheet },
@@ -294,18 +297,54 @@ export default function AdminPage() {
         <div className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
             {[
-              { label: 'Students', value: analytics.overview.totalStudents },
-              { label: 'Courses', value: analytics.overview.totalCourses },
-              { label: 'Total Questions', value: analytics.overview.totalQuestions },
-              { label: 'Published Qs', value: analytics.overview.publishedQuestions },
-              { label: 'Completed Exams', value: analytics.overview.totalAttempts },
-              { label: 'Avg Exam Score', value: `${analytics.overview.averageExamScore}%` },
+              { label: 'Total Students', value: analytics.overview.totalStudents },
+              { label: 'Active / Inactive', value: `${analytics.studentEngagement?.activeStudents ?? analytics.overview.totalStudents} / ${analytics.studentEngagement?.inactiveStudents ?? 0}` },
+              { label: 'New (7d / 30d)', value: `${analytics.studentEngagement?.newRegistrations7d ?? 0} / ${analytics.studentEngagement?.newRegistrations30d ?? 0}` },
+              { label: 'DAU / WAU / MAU', value: `${analytics.studentEngagement?.dau ?? 0} / ${analytics.studentEngagement?.wau ?? 0} / ${analytics.studentEngagement?.mau ?? 0}` },
+              { label: 'Published Qs / Courses', value: `${analytics.overview.publishedQuestions} / ${analytics.overview.totalCourses}` },
+              { label: 'Exams / Avg Score', value: `${analytics.overview.totalAttempts} (${analytics.overview.averageExamScore}%)` },
             ].map((k) => (
               <div key={k.label} className="card-surface p-4">
-                <div className="text-xs text-slate-500">{k.label}</div>
-                <div className="text-2xl font-extrabold mt-1">{k.value}</div>
+                <div className="text-[11px] font-semibold text-slate-500">{k.label}</div>
+                <div className="text-lg sm:text-xl font-extrabold mt-1">{k.value}</div>
               </div>
             ))}
+          </div>
+
+          {/* Revision & Course Engagement Row */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="card-surface p-5">
+              <h2 className="font-bold text-sm mb-4">Most Practiced Courses (Exams & Revision Views)</h2>
+              <div className="h-60">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={analytics.mostPracticedCourses || []}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+                    <XAxis dataKey="code" fontSize={11} />
+                    <YAxis allowDecimals={false} fontSize={11} />
+                    <Tooltip />
+                    <Bar dataKey="attemptsCount" name="Completed Exams" fill="#4f46e5" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="revisionViews" name="Revision Views" fill="#0ea5e9" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="card-surface p-5">
+              <h2 className="font-bold text-sm mb-4">14-Day Platform Engagement Trend</h2>
+              <div className="h-60">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={analytics.activityTrend14d || []}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+                    <XAxis dataKey="date" tickFormatter={(d) => d.slice(5)} fontSize={10} />
+                    <YAxis allowDecimals={false} fontSize={10} />
+                    <Tooltip />
+                    <Bar dataKey="exams" name="Exams" fill="#2563eb" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="revisionViews" name="Revision Views" fill="#10b981" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="registrations" name="New Students" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -324,8 +363,13 @@ export default function AdminPage() {
               </div>
             </div>
 
-            <div className="card-surface p-5">
-              <h2 className="font-bold text-sm mb-4">Lowest Mastery Topics (Student Aggregate)</h2>
+            <div className="card-surface p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-bold text-sm">Most Challenging Topics & Revision Stats</h2>
+                <span className="text-xs font-semibold text-blue-600">
+                  {analytics.studentEngagement?.completedRevisionReads ?? 0} notes completed ({analytics.studentEngagement?.totalRevisionTimeMin ?? 0}m)
+                </span>
+              </div>
               {analytics.hardestTopics.length === 0 ? (
                 <p className="text-xs text-slate-500">No student attempt data recorded yet.</p>
               ) : (
@@ -348,6 +392,9 @@ export default function AdminPage() {
           </div>
         </div>
       )}
+
+      {/* TAB: STUDENTS & ACTIVITY MONITORING */}
+      {tab === 'students' && <AdminStudentsTab />}
 
       {/* TAB 2: DYNAMIC COURSES, CHAPTERS, TOPICS */}
       {tab === 'courses' && (

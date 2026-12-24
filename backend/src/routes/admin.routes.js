@@ -6,6 +6,13 @@ import prisma from '../lib/prisma.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { AppError } from '../middleware/errorHandler.js';
 import { getAllConfigs, updateConfig } from '../services/config.service.js';
+import {
+  exportStudentReportXlsx,
+  getExtendedAdminEngagementAnalytics,
+  getStudentDetailedProfile,
+  listStudentsForAdmin,
+  toggleStudentAccountStatus,
+} from '../services/adminStudents.service.js';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
@@ -927,6 +934,7 @@ router.get('/analytics', async (_req, res, next) => {
       avgScoreAgg,
       questionsByStatus,
       weakestTopics,
+      engagement,
     ] = await Promise.all([
       prisma.user.count({ where: { role: 'STUDENT' } }),
       prisma.course.count(),
@@ -946,6 +954,7 @@ router.get('/analytics', async (_req, res, next) => {
         orderBy: { _avg: { masteryScore: 'asc' } },
         take: 10,
       }),
+      getExtendedAdminEngagementAnalytics(),
     ]);
 
     const topicIds = weakestTopics.map((w) => w.topicId);
@@ -976,7 +985,58 @@ router.get('/analytics', async (_req, res, next) => {
           totalAttempts: w._sum.attemptsCount || 0,
         };
       }),
+      ...engagement,
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Student Management & Activity Monitoring ----------
+router.get('/students', async (req, res, next) => {
+  try {
+    const page = Math.max(1, Number(req.query.page || 1));
+    const pageSize = Math.min(50, Math.max(5, Number(req.query.pageSize || 15)));
+    const data = await listStudentsForAdmin({
+      search: req.query.search || '',
+      status: req.query.status || 'all',
+      sex: req.query.sex || 'all',
+      sortBy: req.query.sortBy || 'createdAt',
+      sortOrder: req.query.sortOrder || 'desc',
+      page,
+      pageSize,
+    });
+    res.json(data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/students/:id', async (req, res, next) => {
+  try {
+    const profile = await getStudentDetailedProfile(req.params.id);
+    res.json(profile);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/students/:id/status', async (req, res, next) => {
+  try {
+    const body = z.object({ isActive: z.boolean() }).parse(req.body);
+    const student = await toggleStudentAccountStatus(req.params.id, body.isActive);
+    res.json({ student });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/students/:id/export', async (req, res, next) => {
+  try {
+    const { buffer, filename } = await exportStudentReportXlsx(req.params.id);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.send(buffer);
   } catch (err) {
     next(err);
   }

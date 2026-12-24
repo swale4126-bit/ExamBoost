@@ -34,40 +34,80 @@ router.get('/public', async (_req, res, next) => {
 router.get('/', authenticate, async (req, res, next) => {
   try {
     const includeDrafts = req.user.role === 'ADMIN' && req.query.includeDrafts === 'true';
-    const courses = await prisma.course.findMany({
-      where: includeDrafts ? {} : { isPublished: true },
-      orderBy: { sortOrder: 'asc' },
-      include: {
-        university: { select: { id: true, name: true, code: true } },
-        department: { select: { id: true, name: true, code: true } },
-        semester: {
-          include: { academicYear: { select: { id: true, name: true } } },
-        },
-        chapters: {
-          where: includeDrafts ? {} : { isPublished: true },
-          orderBy: { chapterNumber: 'asc' },
-          include: {
-            topics: {
-              orderBy: { sortOrder: 'asc' },
-              include: {
-                _count: {
-                  select: {
-                    questionLinks: includeDrafts ? true : { where: { question: { status: 'PUBLISHED' } } },
+    const [courses, integratedByCourse, crossByCourse] = await Promise.all([
+      prisma.course.findMany({
+        where: includeDrafts ? {} : { isPublished: true },
+        orderBy: { sortOrder: 'asc' },
+        include: {
+          university: { select: { id: true, name: true, code: true } },
+          department: { select: { id: true, name: true, code: true } },
+          semester: {
+            include: { academicYear: { select: { id: true, name: true } } },
+          },
+          chapters: {
+            where: includeDrafts ? {} : { isPublished: true },
+            orderBy: { chapterNumber: 'asc' },
+            include: {
+              topics: {
+                orderBy: { sortOrder: 'asc' },
+                include: {
+                  _count: {
+                    select: {
+                      questionLinks: includeDrafts ? true : { where: { question: { status: 'PUBLISHED' } } },
+                      revisionNotes: includeDrafts ? true : { where: { isPublished: true } },
+                    },
                   },
+                },
+              },
+              _count: {
+                select: {
+                  revisionNotes: includeDrafts ? true : { where: { isPublished: true } },
                 },
               },
             },
           },
-        },
-        _count: {
-          select: {
-            questions: includeDrafts ? true : { where: { status: 'PUBLISHED' } },
+          _count: {
+            select: {
+              questions: includeDrafts ? true : { where: { status: 'PUBLISHED' } },
+              revisionNotes: includeDrafts ? true : { where: { isPublished: true } },
+            },
           },
         },
-      },
+      }),
+      prisma.question.groupBy({
+        by: ['courseId'],
+        where: { status: 'PUBLISHED', isIntegrated: true, isCrossChapter: false },
+        _count: { _all: true },
+      }),
+      prisma.question.groupBy({
+        by: ['courseId'],
+        where: { status: 'PUBLISHED', isCrossChapter: true },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const intMap = new Map(integratedByCourse.map((r) => [r.courseId, r._count._all]));
+    const crossMap = new Map(crossByCourse.map((r) => [r.courseId, r._count._all]));
+
+    const enrichedCourses = courses.map((c) => {
+      const totalPublished = c._count?.questions || 0;
+      const integratedCount = intMap.get(c.id) || 0;
+      const crossCount = crossMap.get(c.id) || 0;
+      const hasTopics = c.chapters.some((ch) => ch.topics.some((t) => (t._count?.questionLinks || 0) > 0));
+      return {
+        ...c,
+        supportedModes: {
+          TOPIC_PRACTICE: totalPublished > 0 && hasTopics,
+          INTER_TOPIC: integratedCount >= 5,
+          INTER_CHAPTER: crossCount >= 2 && c.chapters.length >= 2,
+          FULL_COURSE: totalPublished >= 10,
+          MOCK_EXAM: totalPublished >= 10,
+          INCORRECT_PRACTICE: totalPublished > 0,
+        },
+      };
     });
 
-    res.json({ courses });
+    res.json({ courses: enrichedCourses });
   } catch (err) {
     next(err);
   }
@@ -93,6 +133,7 @@ router.get('/:courseId', authenticate, async (req, res, next) => {
                 _count: {
                   select: {
                     questionLinks: includeDrafts ? true : { where: { question: { status: 'PUBLISHED' } } },
+                    revisionNotes: includeDrafts ? true : { where: { isPublished: true } },
                   },
                 },
               },
@@ -100,6 +141,7 @@ router.get('/:courseId', authenticate, async (req, res, next) => {
             _count: {
               select: {
                 questionLinks: includeDrafts ? true : { where: { question: { status: 'PUBLISHED' } } },
+                revisionNotes: includeDrafts ? true : { where: { isPublished: true } },
               },
             },
           },
@@ -111,6 +153,7 @@ router.get('/:courseId', authenticate, async (req, res, next) => {
         _count: {
           select: {
             questions: includeDrafts ? true : { where: { status: 'PUBLISHED' } },
+            revisionNotes: includeDrafts ? true : { where: { isPublished: true } },
           },
         },
       },
@@ -120,16 +163,45 @@ router.get('/:courseId', authenticate, async (req, res, next) => {
       throw new AppError('Course not found', 404);
     }
 
-    const [mcqCount, tfCount, saCount, crossCount] = await Promise.all([
+    const [mcqCount, tfCount, saCount, crossCount, integratedByChapter] = await Promise.all([
       prisma.question.count({ where: { courseId: course.id, status: 'PUBLISHED', questionType: 'MCQ' } }),
       prisma.question.count({ where: { courseId: course.id, status: 'PUBLISHED', questionType: 'TRUE_FALSE' } }),
       prisma.question.count({ where: { courseId: course.id, status: 'PUBLISHED', questionType: 'SHORT_ANSWER' } }),
       prisma.question.count({ where: { courseId: course.id, status: 'PUBLISHED', isCrossChapter: true } }),
+      prisma.question.groupBy({
+        by: ['primaryChapterId'],
+        where: { courseId: course.id, status: 'PUBLISHED', isIntegrated: true, isCrossChapter: false },
+        _count: { _all: true },
+      }),
     ]);
+
+    const totalPublished = mcqCount + tfCount + saCount;
+    const supportedChapterIdsForInterTopic = integratedByChapter
+      .filter((r) => r.primaryChapterId && r._count._all >= 5)
+      .map((r) => r.primaryChapterId);
+
+    const hasTopics = course.chapters.some((ch) => ch.topics.some((t) => (t._count?.questionLinks || 0) > 0));
+    const supportedModes = {
+      TOPIC_PRACTICE: totalPublished > 0 && hasTopics,
+      INTER_TOPIC: supportedChapterIdsForInterTopic.length > 0,
+      INTER_CHAPTER: crossCount >= 2 && course.chapters.length >= 2,
+      FULL_COURSE: totalPublished >= 10,
+      MOCK_EXAM: totalPublished >= 10,
+      INCORRECT_PRACTICE: totalPublished > 0,
+    };
 
     res.json({
       course,
-      stats: { mcqCount, tfCount, saCount, crossCount, totalPublished: mcqCount + tfCount + saCount },
+      supportedModes,
+      supportedChapterIdsForInterTopic,
+      stats: {
+        mcqCount,
+        tfCount,
+        saCount,
+        crossCount,
+        totalPublished,
+        revisionNotesCount: course._count?.revisionNotes || 0,
+      },
     });
   } catch (err) {
     next(err);

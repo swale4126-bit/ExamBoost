@@ -49,6 +49,7 @@ enum ExamMode {
   FULL_COURSE
   MOCK_EXAM
   INCORRECT_PRACTICE
+  INTER_COURSE
   QUICK_CHALLENGE
   SURVIVAL_CHALLENGE
   DAILY_CHALLENGE
@@ -150,6 +151,8 @@ model User {
   xpTransactions          XPTransaction[]
   dailySubmissions        DailyChallengeSubmission[]
   createdExamConfigs      ExamConfiguration[]
+  revisionProgress        RevisionReadProgress[]
+  loginHistory            LoginHistory[]
 
   @@index([role])
   @@index([xp(sort: Desc)])
@@ -172,11 +175,12 @@ model Course {
   sortOrder     Int                 @default(0)
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
-  chapters      Chapter[]
-  questions     Question[]
-  examConfigs   ExamConfiguration[]
-  examAttempts  ExamAttempt[]
+  chapters        Chapter[]
+  questions       Question[]
+  examConfigs     ExamConfiguration[]
+  examAttempts    ExamAttempt[]
   dailyChallenges DailyChallenge[]
+  revisionNotes   RevisionNote[]
 
   @@index([isPublished, sortOrder])
 }
@@ -195,6 +199,7 @@ model Chapter {
   topics           Topic[]
   primaryQuestions Question[]        @relation("PrimaryChapter")
   questionLinks    QuestionChapter[]
+  revisionNotes    RevisionNote[]
 
   @@unique([courseId, chapterNumber])
   @@index([courseId, sortOrder])
@@ -216,6 +221,7 @@ model Topic {
   concepts            Concept[]
   questionLinks       QuestionTopic[]
   masteries           TopicMastery[]
+  revisionNotes       RevisionNote[]
 
   @@unique([chapterId, slug])
   @@index([chapterId, sortOrder])
@@ -533,4 +539,58 @@ model DailyChallengeSubmission {
   completedAt      DateTime       @default(now())
 
   @@unique([dailyChallengeId, userId])
+}
+
+model RevisionNote {
+  id             String                 @id @default(cuid())
+  courseId       String
+  course         Course                 @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  chapterId      String?
+  chapter        Chapter?               @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  topicId        String?
+  topic          Topic?                 @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  noteType       String                 @default("TOPIC_NOTE")
+  title          String
+  slug           String
+  summary        String?
+  readingMinutes Int                    @default(4)
+  sortOrder      Int                    @default(0)
+  blocks         Json
+  isPublished    Boolean                @default(true)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  progress       RevisionReadProgress[]
+
+  @@unique([courseId, slug])
+  @@index([courseId, chapterId, sortOrder])
+  @@index([topicId])
+}
+
+model RevisionReadProgress {
+  id              String       @id @default(cuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revisionNoteId  String
+  revisionNote    RevisionNote @relation(fields: [revisionNoteId], references: [id], onDelete: Cascade)
+  isCompleted     Boolean      @default(false)
+  progressPercent Int          @default(0)
+  totalTimeSec    Int          @default(0)
+  lastViewedAt    DateTime     @default(now())
+  completedAt     DateTime?
+
+  @@unique([userId, revisionNoteId])
+  @@index([userId, lastViewedAt(sort: Desc)])
+}
+
+model LoginHistory {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventType String   @default("LOGIN")
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
 }

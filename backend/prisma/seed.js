@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import prisma from '../src/lib/prisma.js';
 import { DEFAULT_CONFIGS } from '../src/services/config.service.js';
+import { importExpandedCoursesAndRevision } from './import_expanded_content.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -234,7 +235,7 @@ async function main() {
       code: 'EMTE-101',
       title: 'Emerging Technologies',
       description:
-        'Foundations of AI, IoT, cloud computing, big data, and ethics in emerging technologies. (Questions pending admin upload)',
+        'Internet of Things (IoT), Augmented Reality (AR), ethics and privacy, blockchain, cloud & quantum computing, computer vision, cybersecurity, and additive manufacturing.',
       icon: 'Cpu',
       color: 'cyan',
       sortOrder: 2,
@@ -243,7 +244,7 @@ async function main() {
       code: 'GEOG-101',
       title: 'Geography',
       description:
-        'Physical geography, human-environment systems, climate dynamics, and spatial analysis. (Questions pending admin upload)',
+        'Geography of Ethiopia and the Horn: geology, topography, drainage systems, climate, soils & vegetation, population dynamics, and economic activities.',
       icon: 'Globe',
       color: 'emerald',
       sortOrder: 3,
@@ -252,7 +253,7 @@ async function main() {
       code: 'ECON-101',
       title: 'Economics',
       description:
-        'Microeconomic principles, supply and demand, market structures, and macroeconomic indicators. (Questions pending admin upload)',
+        'Consumer behaviour, theory of production and cost, market structures, and fundamental concepts of macroeconomics and fiscal/monetary policy.',
       icon: 'TrendingUp',
       color: 'amber',
       sortOrder: 4,
@@ -261,7 +262,7 @@ async function main() {
       code: 'PSYC-101',
       title: 'Psychology',
       description:
-        'Introduction to cognitive processes, human development, learning theories, and behavioral analysis. (Questions pending admin upload)',
+        'Learning theories, memory & forgetting, motivation & emotion, personality, psychological disorders, life skills, intra-personal, academic, and social skills.',
       icon: 'HeartHandshake',
       color: 'rose',
       sortOrder: 5,
@@ -279,21 +280,20 @@ async function main() {
         semesterId: semester1.id,
         isPublished: true,
       },
-      update: {},
+      update: { description: c.description },
     });
   }
 
   const logicCourse = coursesByCode['LOGIC-101'];
 
-  // Skip re-importing if Logic already has all 282 questions
+  // Skip re-importing Logic if it already has all 282 questions
   const existingLogicCount = await prisma.question.count({
     where: { courseId: logicCourse.id },
   });
 
   if (existingLogicCount >= 282) {
-    console.log(`Logic and Critical Thinking already has ${existingLogicCount} questions. Skipping import.`);
-    return;
-  }
+    console.log(`Logic and Critical Thinking already has ${existingLogicCount} questions. Skipping Logic import.`);
+  } else {
 
   // Clean partial import if any
   if (existingLogicCount > 0) {
@@ -555,7 +555,11 @@ async function main() {
     });
   }
 
-  console.log(`Seed complete! Imported ${imported} Logic and Critical Thinking questions.`);
+    console.log(`Seed complete! Imported ${imported} Logic and Critical Thinking questions.`);
+  }
+
+  // Import remaining courses (Emerging Technologies, Geography, Economics, Psychology) & Revision Notes across all 5 courses
+  await importExpandedCoursesAndRevision(prisma, coursesByCode, admin);
 }
 
 main()

@@ -1,0 +1,50 @@
+{
+  "courses": {
+    "LOGIC-101": {
+      "questionsExtracted": 0,
+      "byType": {
+        "MCQ": 0,
+        "TRUE_FALSE": 0,
+        "SHORT_ANSWER": 0
+      },
+      "revisionNotesExtracted": 45
+    },
+    "EMTE-101": {
+      "questionsExtracted": 555,
+      "byType": {
+        "MCQ": 330,
+        "TRUE_FALSE": 135,
+        "SHORT_ANSWER": 90
+      },
+      "revisionNotesExtracted": 51
+    },
+    "ECON-101": {
+      "questionsExtracted": 532,
+      "byType": {
+        "MCQ": 296,
+        "TRUE_FALSE": 138,
+        "SHORT_ANSWER": 98
+      },
+      "revisionNotesExtracted": 42
+    },
+    "GEOG-101": {
+      "questionsExtracted": 480,
+      "byType": {
+        "MCQ": 320,
+        "TRUE_FALSE": 120,
+        "SHORT_ANSWER": 40
+      },
+      "revisionNotesExtracted": 59
+    },
+    "PSYC-101": {
+      "questionsExtracted": 1102,
+      "byType": {
+        "MCQ": 640,
+        "TRUE_FALSE": 277,
+        "SHORT_ANSWER": 185
+      },
+      "revisionNotesExtracted": 118
+    }
+  },
+  "warnings": []
+}

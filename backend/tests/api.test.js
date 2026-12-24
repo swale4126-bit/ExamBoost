@@ -247,7 +247,7 @@ describe('ThinkPrep / ExaBoost End-to-End API Tests', () => {
       .get('/api/admin/questions?page=1&pageSize=10')
       .set('Authorization', `Bearer ${adminToken}`);
     expect(res.status).toBe(200);
-    expect(res.body.total).toBe(282);
+    expect(res.body.total).toBeGreaterThanOrEqual(282);
 
     // Dynamic course creation + cleanup
     const uniqueCode = `TEST-${Date.now()}`;

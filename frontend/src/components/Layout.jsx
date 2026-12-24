@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
   BookOpen,
+  BookOpenCheck,
   ClipboardCheck,
   Flame,
   Gamepad2,
@@ -31,6 +32,7 @@ export default function Layout() {
   const studentNav = [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/courses', label: 'My Courses', icon: BookOpen },
+    { to: '/revision', label: 'Revision Notes', icon: BookOpenCheck },
     { to: '/courses?mode=TOPIC_PRACTICE', label: 'Practice', icon: PlayCircle, exactMatch: false },
     { to: '/courses?mode=MOCK_EXAM', label: 'Examinations', icon: ClipboardCheck, exactMatch: false },
     { to: '/arena', label: 'Game Arena', icon: Gamepad2 },
@@ -42,6 +44,7 @@ export default function Layout() {
     { to: '/admin', label: 'Admin Console', icon: ShieldCheck },
     { to: '/dashboard', label: 'Student View', icon: LayoutDashboard },
     { to: '/courses', label: 'Browse Courses', icon: BookOpen },
+    { to: '/revision', label: 'Revision Notes', icon: BookOpenCheck },
     { to: '/progress', label: 'Analytics', icon: BarChart3 },
   ];
 

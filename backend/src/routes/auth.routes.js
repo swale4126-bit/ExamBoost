@@ -120,6 +120,14 @@ router.post('/register', async (req, res, next) => {
     });
 
     const token = signToken({ userId: user.id, role: user.role });
+    await prisma.loginHistory.create({
+      data: {
+        userId: user.id,
+        eventType: 'REGISTER',
+        ipAddress: req.ip?.slice(0, 64) || null,
+        userAgent: req.get('user-agent')?.slice(0, 250) || null,
+      },
+    });
     res.status(201).json({ token, user });
   } catch (err) {
     next(err);
@@ -172,7 +180,18 @@ router.post('/login', async (req, res, next) => {
 
     if (user.role === 'STUDENT') {
       await updateDailyStreak(user.id);
+    } else {
+      await prisma.user.update({ where: { id: user.id }, data: { lastActiveDate: new Date() } });
     }
+
+    await prisma.loginHistory.create({
+      data: {
+        userId: user.id,
+        eventType: 'LOGIN',
+        ipAddress: req.ip?.slice(0, 64) || null,
+        userAgent: req.get('user-agent')?.slice(0, 250) || null,
+      },
+    });
 
     const refreshed = await prisma.user.findUnique({
       where: { id: user.id },

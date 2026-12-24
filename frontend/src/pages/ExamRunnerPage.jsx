@@ -21,6 +21,7 @@ import {
 import { apiFetch } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { CircularRing } from '../components/CourseVisuals';
+import { MathText } from '../components/RichContent';
 
 const IMMEDIATE_MODES = new Set([
   'TOPIC_PRACTICE',
@@ -573,8 +574,8 @@ export default function ExamRunnerPage() {
                     </div>
                   )}
 
-                  <div className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white whitespace-pre-line leading-relaxed">
-                    {currentQ.prompt}
+                  <div className="text-base sm:text-lg font-semibold text-slate-900 dark:text-white leading-relaxed">
+                    <MathText text={currentQ.prompt} />
                   </div>
 
                   {currentQ.mediaUrl && (
@@ -627,7 +628,9 @@ export default function ExamRunnerPage() {
                             >
                               {opt.label}
                             </span>
-                            <div className="flex-1 text-sm leading-relaxed">{opt.text}</div>
+                            <div className="flex-1 text-sm leading-relaxed">
+                              <MathText text={opt.text} />
+                            </div>
                             {showFeedbackPanel && opt.isCorrect && (
                               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                             )}
@@ -691,9 +694,9 @@ export default function ExamRunnerPage() {
                       <Lightbulb className="w-4 h-4 text-amber-500" />
                       <span>Explanation</span>
                     </div>
-                    <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed">
-                      {currentQ.explanation}
-                    </p>
+                    <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                      <MathText text={currentQ.explanation} />
+                    </div>
                     {currentQ.questionType === 'TRUE_FALSE' &&
                       currentQ.correctBool === false &&
                       currentQ.correctedStatement && (
@@ -731,9 +734,9 @@ export default function ExamRunnerPage() {
                         <div className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
                           Model Answer & Marking Guide
                         </div>
-                        <p className="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-line">
-                          {currentQ.modelAnswer}
-                        </p>
+                        <div className="text-xs text-slate-700 dark:text-slate-200">
+                          <MathText text={currentQ.modelAnswer} />
+                        </div>
                         {Array.isArray(currentQ.essentialPoints) && currentQ.essentialPoints.length > 0 && (
                           <ul className="list-disc pl-4 text-[11px] text-slate-600 dark:text-slate-300 space-y-0.5">
                             {currentQ.essentialPoints.map((pt, i) => (

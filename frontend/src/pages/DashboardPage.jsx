@@ -410,28 +410,52 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Bottom Motivational Strip */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#0e2261] via-[#1b3da8] to-[#2754e6] text-white p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center shrink-0">
-            <Trophy className="w-6 h-6 text-amber-300" />
-          </div>
+      {/* Bottom Motivational + Quick Revision Strip */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-5 card-surface p-5 flex flex-col justify-between bg-gradient-to-br from-white to-cyan-50/60 dark:from-slate-900 dark:to-cyan-950/20">
           <div>
-            <div className="font-bold text-sm sm:text-base">
-              Keep building your mastery, {user?.fullName?.split(' ')[0]}!
+            <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-blue-600 dark:text-cyan-400">
+              <BookOpen className="w-4 h-4" />
+              <span>Revision Notes Library</span>
             </div>
-            <div className="text-xs text-blue-100">
-              Practice conceptual connections across chapters to boost your exam readiness.
+            <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white mt-1.5">
+              Review Conceptual Summaries First
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+              Study structured definitions, comparison tables, formulas, and key points across all available courses before starting timed exams.
+            </p>
+          </div>
+          <Link
+            to="/revision"
+            className="mt-4 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Open My Revision Notes →</span>
+          </Link>
+        </div>
+
+        <div className="lg:col-span-7 rounded-2xl bg-gradient-to-r from-[#0e2261] via-[#1b3da8] to-[#2754e6] text-white p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center shrink-0">
+              <Trophy className="w-6 h-6 text-amber-300" />
+            </div>
+            <div>
+              <div className="font-bold text-sm sm:text-base">
+                Keep building your mastery, {user?.fullName?.split(' ')[0]}!
+              </div>
+              <div className="text-xs text-blue-100">
+                Practice conceptual connections across chapters to boost your exam readiness.
+              </div>
             </div>
           </div>
+          <button
+            onClick={() => navigate('/courses')}
+            className="px-5 py-2.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 font-extrabold text-xs inline-flex items-center gap-2 shrink-0"
+          >
+            <Play className="w-3.5 h-3.5 fill-slate-950" />
+            <span>Continue Studying →</span>
+          </button>
         </div>
-        <button
-          onClick={() => navigate('/courses')}
-          className="px-5 py-2.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 text-slate-950 font-extrabold text-xs inline-flex items-center gap-2 shrink-0"
-        >
-          <Play className="w-3.5 h-3.5 fill-slate-950" />
-          <span>Continue Studying →</span>
-        </button>
       </div>
     </div>
   );

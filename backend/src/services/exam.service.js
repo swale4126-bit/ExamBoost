@@ -170,6 +170,7 @@ export async function createExamSession(userId, payload) {
       where: {
         ...publishedFilter,
         courseId: resolvedCourseId,
+        isCrossChapter: false,
         topicLinks: { some: { topicId } },
         ...(questionType && questionType !== 'ALL' ? { questionType } : {}),
         ...(difficulty && difficulty !== 'ALL' ? { difficulty } : {}),
@@ -187,7 +188,7 @@ export async function createExamSession(userId, payload) {
     resolvedCourseId = chapter.courseId;
     title = `Inter-Topic Exam: Chapter ${chapter.chapterNumber} — ${chapter.title}`;
 
-    // Prioritize integrated questions within the chapter (genuinely connecting topics), then multi-topic questions
+    // Select genuinely integrated within-chapter questions; reject if chapter lacks inter-topic content
     const integratedCandidates = await prisma.question.findMany({
       where: {
         ...publishedFilter,
@@ -197,19 +198,10 @@ export async function createExamSession(userId, payload) {
         isCrossChapter: false,
       },
     });
-    let pool = shuffleArray(integratedCandidates);
-    if (pool.length < limit) {
-      const otherInChapter = await prisma.question.findMany({
-        where: {
-          ...publishedFilter,
-          courseId: resolvedCourseId,
-          OR: [{ primaryChapterId: chapterId }, { chapterLinks: { some: { chapterId } } }],
-          id: { notIn: pool.map((q) => q.id) },
-          isCrossChapter: false,
-        },
-      });
-      pool = [...pool, ...shuffleArray(otherInChapter)];
+    if (integratedCandidates.length === 0) {
+      throw new AppError('Inter-Topic examination is not available for this chapter yet.', 400);
     }
+    const pool = shuffleArray(integratedCandidates);
     selectedQuestions = pool.slice(0, Math.min(limit, pool.length));
   } else if (mode === 'INTER_CHAPTER') {
     if (!courseId) throw new AppError('courseId is required');
@@ -219,12 +211,13 @@ export async function createExamSession(userId, payload) {
     }
     title = 'Inter-Chapter Conceptual Examination';
 
-    // Select questions connecting multiple selected chapters (cross-chapter links >= 2)
+    // Select genuine cross-chapter questions spanning chosen chapters
     const crossCandidates = await prisma.question.findMany({
       where: {
         ...publishedFilter,
         courseId,
         ...(difficulty && difficulty !== 'ALL' ? { difficulty } : {}),
+        isCrossChapter: true,
         chapterLinks: { some: { chapterId: { in: chosenChapterIds } } },
       },
       include: { chapterLinks: true },
@@ -235,10 +228,10 @@ export async function createExamSession(userId, payload) {
         q.chapterLinks.filter((cl) => chosenChapterIds.includes(cl.chapterId)).length >= 2 ||
         q.isCrossChapter
     );
-    const ordered = [
-      ...shuffleArray(multiChapter),
-      ...shuffleArray(crossCandidates.filter((q) => !multiChapter.some((m) => m.id === q.id))),
-    ];
+    if (multiChapter.length === 0) {
+      throw new AppError('Inter-Chapter examination is not supported for this course or chapter combination.', 400);
+    }
+    const ordered = shuffleArray(multiChapter);
     selectedQuestions = ordered.slice(0, Math.min(limit, ordered.length));
   } else if (mode === 'FULL_COURSE' || mode === 'MOCK_EXAM') {
     if (!courseId) throw new AppError('courseId is required');

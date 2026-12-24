@@ -13,6 +13,7 @@ import GameArenaPage from './pages/GameArenaPage';
 import ProgressPage from './pages/ProgressPage';
 import RewardsPage from './pages/RewardsPage';
 import AdminPage from './pages/AdminPage';
+import RevisionPage from './pages/RevisionPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -57,6 +58,8 @@ export default function App() {
               >
                 <Route path="dashboard" element={<DashboardPage />} />
                 <Route path="courses" element={<CoursesPage />} />
+                <Route path="revision" element={<RevisionPage />} />
+                <Route path="revision/:courseId" element={<RevisionPage />} />
                 <Route path="exam/:attemptId" element={<ExamRunnerPage />} />
                 <Route path="arena" element={<GameArenaPage />} />
                 <Route path="progress" element={<ProgressPage />} />

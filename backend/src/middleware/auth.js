@@ -28,11 +28,18 @@ export async function authenticate(req, res, next) {
         departmentId: true,
         academicYearId: true,
         isActive: true,
+        lastActiveDate: true,
       },
     });
 
     if (!user || !user.isActive) {
       return res.status(401).json({ error: 'Invalid or deactivated account' });
+    }
+
+    // Touch lastActiveDate at most once every 5 minutes without blocking response
+    const now = Date.now();
+    if (!user.lastActiveDate || now - new Date(user.lastActiveDate).getTime() > 5 * 60 * 1000) {
+      prisma.user.update({ where: { id: user.id }, data: { lastActiveDate: new Date() } }).catch(() => {});
     }
 
     req.user = user;

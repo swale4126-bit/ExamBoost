@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   BookOpen,
+  BookOpenCheck,
   Bookmark,
   CheckCircle2,
   ChevronDown,
@@ -22,6 +24,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { CircularRing, getCourseStyle } from '../components/CourseVisuals';
+import { RevisionBlocksRenderer } from '../components/RichContent';
 
 const MODES = [
   { id: 'TOPIC_PRACTICE', label: 'Topic Practice', icon: Target },
@@ -43,6 +46,7 @@ const STATUS_STYLE = {
 export default function CoursesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const { data: coursesData, isLoading } = useQuery({
     queryKey: ['courses'],
@@ -52,6 +56,8 @@ export default function CoursesPage() {
   const courses = coursesData?.courses || [];
   const selectedCourseId = searchParams.get('courseId') || courses[0]?.id || '';
   const [activeMode, setActiveMode] = useState(searchParams.get('mode') || 'TOPIC_PRACTICE');
+  const [pendingExam, setPendingExam] = useState(null); // { payload, label } for STEP 2: Revision Before Examination
+  const [reviewNoteIdx, setReviewNoteIdx] = useState(0);
 
   useEffect(() => {
     const modeParam = searchParams.get('mode');
@@ -86,6 +92,62 @@ export default function CoursesPage() {
 
   const course = courseDetail?.course;
   const chapters = course?.chapters || [];
+  const selectedCourseMeta = courses.find((c) => c.id === selectedCourseId);
+  const supportedModes = courseDetail?.supportedModes ||
+    selectedCourseMeta?.supportedModes || {
+      TOPIC_PRACTICE: true,
+      INTER_TOPIC: false,
+      INTER_CHAPTER: false,
+      FULL_COURSE: true,
+      MOCK_EXAM: true,
+      INCORRECT_PRACTICE: true,
+    };
+  const visibleModes = MODES.filter((m) => supportedModes[m.id]);
+  const interTopicSupportedSet = new Set(courseDetail?.supportedChapterIdsForInterTopic || []);
+  const interTopicChapters = chapters.filter((ch) =>
+    interTopicSupportedSet.size > 0 ? interTopicSupportedSet.has(ch.id) : true
+  );
+
+  // Reset activeMode and pendingExam if switching to a course where the mode is not supported
+  useEffect(() => {
+    setPendingExam(null);
+    if (visibleModes.length > 0 && !visibleModes.some((m) => m.id === activeMode)) {
+      setActiveMode(visibleModes[0].id);
+    }
+  }, [selectedCourseId, Boolean(supportedModes.INTER_TOPIC), Boolean(supportedModes.INTER_CHAPTER)]);
+
+  useEffect(() => {
+    if (interTopicChapters.length > 0 && !interTopicChapters.some((c) => c.id === selectedChapterId)) {
+      setSelectedChapterId(interTopicChapters[0].id);
+    }
+  }, [selectedCourseId, interTopicChapters.length]);
+
+  const preExamQuery = useQuery({
+    queryKey: ['pre-exam-revision', pendingExam?.payload],
+    queryFn: () => {
+      const p = pendingExam.payload;
+      const qs = new URLSearchParams();
+      if (p.mode) qs.set('mode', p.mode);
+      if (p.courseId) qs.set('courseId', p.courseId);
+      if (p.chapterId) qs.set('chapterId', p.chapterId);
+      if (Array.isArray(p.chapterIds) && p.chapterIds.length) qs.set('chapterIds', p.chapterIds.join(','));
+      if (p.topicId) qs.set('topicId', p.topicId);
+      return apiFetch(`/revision/pre-exam?${qs.toString()}`);
+    },
+    enabled: Boolean(pendingExam),
+  });
+
+  const markNoteReadMutation = useMutation({
+    mutationFn: (noteId) =>
+      apiFetch(`/revision/notes/${noteId}/progress`, {
+        method: 'POST',
+        body: { isCompleted: true, progressPercent: 100 },
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['pre-exam-revision'] });
+      queryClient.invalidateQueries({ queryKey: ['revision-overview'] });
+    },
+  });
 
   const [expandedChapterId, setExpandedChapterId] = useState('');
   const [selectedChapterId, setSelectedChapterId] = useState('');
@@ -122,51 +184,66 @@ export default function CoursesPage() {
     setMultiChapterIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
-  function handleLaunch(overridePayload = null) {
+  function handleLaunch(overridePayload = null, { skipRevisionStep = false, label = null } = {}) {
     setErrorMsg('');
-    if (overridePayload) {
-      startMutation.mutate(overridePayload);
+    let finalPayload = overridePayload;
+    if (!finalPayload) {
+      if (activeMode === 'INTER_TOPIC') {
+        finalPayload = {
+          mode: 'INTER_TOPIC',
+          courseId: selectedCourseId,
+          chapterId: selectedChapterId,
+          limit: Number(limit),
+          durationMinutes: useTimer ? Number(durationMinutes) : null,
+        };
+      } else if (activeMode === 'INTER_CHAPTER') {
+        finalPayload = {
+          mode: 'INTER_CHAPTER',
+          courseId: selectedCourseId,
+          chapterIds: multiChapterIds,
+          difficulty,
+          limit: Number(limit),
+          durationMinutes: useTimer ? Number(durationMinutes) : null,
+        };
+      } else if (activeMode === 'FULL_COURSE') {
+        finalPayload = {
+          mode: 'FULL_COURSE',
+          courseId: selectedCourseId,
+          mcqCount: Number(mcqCount),
+          tfCount: Number(tfCount),
+          saCount: Number(saCount),
+          difficulty,
+          chapterIds: multiChapterIds.length ? multiChapterIds : undefined,
+          durationMinutes: useTimer ? Number(durationMinutes) : null,
+        };
+      } else if (activeMode === 'MOCK_EXAM') {
+        finalPayload = {
+          mode: 'MOCK_EXAM',
+          courseId: selectedCourseId,
+          mcqCount: Number(mcqCount),
+          tfCount: Number(tfCount),
+          saCount: Number(saCount),
+          durationMinutes: Number(durationMinutes) || 45,
+        };
+      }
+    }
+
+    if (!finalPayload) return;
+
+    // STEP 2: Revision Before Examination for core exam/practice modes unless student clicks Start after reviewing
+    const supportsPreReview = ['TOPIC_PRACTICE', 'INTER_TOPIC', 'INTER_CHAPTER', 'FULL_COURSE', 'MOCK_EXAM'].includes(
+      finalPayload.mode
+    );
+    if (!skipRevisionStep && supportsPreReview) {
+      setReviewNoteIdx(0);
+      setPendingExam({
+        payload: finalPayload,
+        label: label || MODES.find((m) => m.id === finalPayload.mode)?.label || 'Examination',
+      });
       return;
     }
 
-    if (activeMode === 'INTER_TOPIC') {
-      startMutation.mutate({
-        mode: 'INTER_TOPIC',
-        courseId: selectedCourseId,
-        chapterId: selectedChapterId,
-        limit: Number(limit),
-        durationMinutes: useTimer ? Number(durationMinutes) : null,
-      });
-    } else if (activeMode === 'INTER_CHAPTER') {
-      startMutation.mutate({
-        mode: 'INTER_CHAPTER',
-        courseId: selectedCourseId,
-        chapterIds: multiChapterIds,
-        difficulty,
-        limit: Number(limit),
-        durationMinutes: useTimer ? Number(durationMinutes) : null,
-      });
-    } else if (activeMode === 'FULL_COURSE') {
-      startMutation.mutate({
-        mode: 'FULL_COURSE',
-        courseId: selectedCourseId,
-        mcqCount: Number(mcqCount),
-        tfCount: Number(tfCount),
-        saCount: Number(saCount),
-        difficulty,
-        chapterIds: multiChapterIds.length ? multiChapterIds : undefined,
-        durationMinutes: useTimer ? Number(durationMinutes) : null,
-      });
-    } else if (activeMode === 'MOCK_EXAM') {
-      startMutation.mutate({
-        mode: 'MOCK_EXAM',
-        courseId: selectedCourseId,
-        mcqCount: Number(mcqCount),
-        tfCount: Number(tfCount),
-        saCount: Number(saCount),
-        durationMinutes: Number(durationMinutes) || 45,
-      });
-    }
+    startMutation.mutate(finalPayload);
   }
 
   if (isLoading) return <div className="h-72 card-surface animate-pulse" />;
@@ -231,12 +308,21 @@ export default function CoursesPage() {
               <p className="text-xs sm:text-sm text-white/85 mt-1 max-w-xl">
                 {course.description}
               </p>
-              <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-white/95">
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-white/95">
                 <span className="px-2.5 py-0.5 rounded-full bg-white/15">{chapters.length} Chapters</span>
                 <span className="px-2.5 py-0.5 rounded-full bg-white/15">{courseDetail?.stats?.totalPublished || 0} Questions</span>
                 <span className="px-2.5 py-0.5 rounded-full bg-white/15">
                   {totalAttemptsInCourse > 0 ? `${courseAccuracy}% Accuracy` : 'Ready to Start'}
                 </span>
+                {(courseDetail?.stats?.revisionNotesCount || 0) > 0 && (
+                  <Link
+                    to={`/revision/${course.id}`}
+                    className="px-3 py-0.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold inline-flex items-center gap-1"
+                  >
+                    <BookOpenCheck className="w-3.5 h-3.5" />
+                    <span>Revision Notes ({courseDetail.stats.revisionNotesCount})</span>
+                  </Link>
+                )}
               </div>
             </div>
           </div>
@@ -247,30 +333,167 @@ export default function CoursesPage() {
         </div>
       )}
 
-      {/* Mode Pill Bar (Mockup 3) */}
-      <div className="flex flex-wrap gap-2.5">
-        {MODES.map((m) => {
-          const Icon = m.icon;
-          const active = activeMode === m.id;
-          return (
-            <button
-              key={m.id}
-              onClick={() => {
-                setErrorMsg('');
-                setActiveMode(m.id);
-              }}
-              className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-2 border transition-all ${
-                active
-                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-transparent shadow-md'
-                  : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-400'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{m.label}</span>
-            </button>
-          );
-        })}
+      {/* Course-Specific Supported Mode Pill Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2.5">
+          {visibleModes.map((m) => {
+            const Icon = m.icon;
+            const active = activeMode === m.id;
+            return (
+              <button
+                key={m.id}
+                onClick={() => {
+                  setErrorMsg('');
+                  setPendingExam(null);
+                  setActiveMode(m.id);
+                }}
+                className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-2 border transition-all ${
+                  active
+                    ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-transparent shadow-md'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:border-indigo-400'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {!supportedModes.INTER_CHAPTER && course && (
+          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            Showing exam modes supported by {course.title}’s prepared question bank
+          </span>
+        )}
       </div>
+
+      {/* STEP 2: REVISION BEFORE EXAMINATION OVERLAY/VIEW */}
+      {pendingExam && (
+        <div className="card-surface p-5 sm:p-7 border-2 border-blue-500/40 space-y-5 shadow-lg">
+          {/* 3-Step Preparation Header */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+              <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                1. Selected ✓
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+              <span className="px-3 py-1 rounded-full bg-blue-600 text-white">
+                2. Review Relevant Revision Notes
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+              <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+                3. Start Examination
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setPendingExam(null)}
+                className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Change Selection</span>
+              </button>
+              <button
+                onClick={() => handleLaunch(pendingExam.payload, { skipRevisionStep: true })}
+                disabled={startMutation.isPending}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 shadow-md"
+              >
+                <Play className="w-3.5 h-3.5 fill-white" />
+                <span>{startMutation.isPending ? 'Preparing...' : 'Start Examination →'}</span>
+              </button>
+            </div>
+          </div>
+
+          {preExamQuery.isLoading ? (
+            <div className="h-44 rounded-2xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
+          ) : !preExamQuery.data?.hasNotes ? (
+            <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-center space-y-2">
+              <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
+              <div className="font-bold text-sm text-slate-900 dark:text-white">
+                {preExamQuery.data?.scopeTitle || pendingExam.label}
+              </div>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Prepared revision notes are not yet available for this specific selection. You can proceed straight into your examination now.
+              </p>
+            </div>
+          ) : (
+            (() => {
+              const notes = preExamQuery.data.notes || [];
+              const safeIdx = Math.min(reviewNoteIdx, notes.length - 1);
+              const activeNote = notes[safeIdx];
+              return (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                        {preExamQuery.data.scopeTitle}
+                      </div>
+                      <h3 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white mt-0.5">
+                        {activeNote?.title}
+                      </h3>
+                    </div>
+                    {activeNote && (
+                      <button
+                        onClick={() => markNoteReadMutation.mutate(activeNote.id)}
+                        disabled={activeNote.isCompleted || markNoteReadMutation.isPending}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 ${
+                          activeNote.isCompleted
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                            : 'border border-emerald-500 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50'
+                        }`}
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{activeNote.isCompleted ? 'Reviewed' : 'Mark Reviewed'}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {notes.length > 1 && (
+                    <div className="flex flex-wrap gap-1.5 pb-1">
+                      {notes.map((n, idx) => (
+                        <button
+                          key={n.id}
+                          onClick={() => setReviewNoteIdx(idx)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                            idx === safeIdx
+                              ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent'
+                              : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {n.chapter ? `Ch.${n.chapter.chapterNumber}: ` : ''}
+                          {n.title.slice(0, 42)}
+                          {n.title.length > 42 ? '…' : ''}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="max-h-[26rem] overflow-y-auto pr-2 rounded-2xl border border-slate-200/70 dark:border-slate-800 p-4 sm:p-5 bg-white dark:bg-slate-900/70">
+                    <RevisionBlocksRenderer blocks={activeNote?.blocks || []} />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                    <Link
+                      to={`/revision/${selectedCourseId}${activeNote ? `?noteId=${activeNote.id}` : ''}`}
+                      className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                    >
+                      Open in Full Revision Book →
+                    </Link>
+                    <button
+                      onClick={() => handleLaunch(pendingExam.payload, { skipRevisionStep: true })}
+                      disabled={startMutation.isPending}
+                      className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-md"
+                    >
+                      <Play className="w-4 h-4 fill-white" />
+                      <span>Start {pendingExam.label} Now →</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })()
+          )}
+        </div>
+      )}
 
       {errorMsg && (
         <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-sm text-rose-700 dark:text-rose-300 flex items-center gap-2">
@@ -344,7 +567,8 @@ export default function CoursesPage() {
                               Chapter {ch.chapterNumber}: {ch.title}
                             </h3>
                             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                              {ch.topics.length} topics · {ch._count?.questionLinks || 0} linked questions
+                              {ch.topics.length} topics · {ch._count?.questionLinks || 0} Qs
+                              {(ch._count?.revisionNotes || 0) > 0 ? ` · ${ch._count.revisionNotes} notes ready` : ' · notes pending'}
                             </p>
                           </div>
                         </div>
@@ -431,7 +655,7 @@ export default function CoursesPage() {
                       onChange={(e) => setSelectedChapterId(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
                     >
-                      {chapters.map((ch) => (
+                      {interTopicChapters.map((ch) => (
                         <option key={ch.id} value={ch.id}>
                           Chapter {ch.chapterNumber}: {ch.title}
                         </option>
@@ -766,34 +990,22 @@ export default function CoursesPage() {
                 <span>Quick Actions</span>
               </h3>
               <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  onClick={() => setActiveMode('TOPIC_PRACTICE')}
-                  className="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-center text-xs font-bold hover:bg-indigo-100 transition-colors"
-                >
-                  <Target className="w-5 h-5 text-indigo-600 mx-auto mb-1.5" />
-                  Topic Practice
-                </button>
-                <button
-                  onClick={() => setActiveMode('INTER_TOPIC')}
-                  className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-center text-xs font-bold hover:bg-emerald-100 transition-colors"
-                >
-                  <Network className="w-5 h-5 text-emerald-600 mx-auto mb-1.5" />
-                  Inter-Topic Exam
-                </button>
-                <button
-                  onClick={() => setActiveMode('INTER_CHAPTER')}
-                  className="p-3 rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-center text-xs font-bold hover:bg-blue-100 transition-colors"
-                >
-                  <Layers className="w-5 h-5 text-blue-600 mx-auto mb-1.5" />
-                  Inter-Chapter
-                </button>
-                <button
-                  onClick={() => setActiveMode('MOCK_EXAM')}
-                  className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-center text-xs font-bold hover:bg-amber-100 transition-colors"
-                >
-                  <FileCheck2 className="w-5 h-5 text-amber-600 mx-auto mb-1.5" />
-                  Mock Exam
-                </button>
+                {visibleModes.slice(0, 4).map((m) => {
+                  const Icon = m.icon;
+                  return (
+                    <button
+                      key={m.id}
+                      onClick={() => {
+                        setPendingExam(null);
+                        setActiveMode(m.id);
+                      }}
+                      className="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-center text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-colors"
+                    >
+                      <Icon className="w-5 h-5 text-indigo-600 dark:text-indigo-400 mx-auto mb-1.5" />
+                      {m.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
