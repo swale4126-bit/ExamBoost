@@ -137,6 +137,38 @@ const ACHIEVEMENTS = [
     category: 'IMPROVEMENT',
     xpReward: 90,
   },
+  {
+    code: 'BRAIN_DETECTIVE',
+    name: 'Brain Detective',
+    description: 'Crack a Brain Detective case with 70%+ accuracy by unlocking conceptual clues.',
+    icon: 'Search',
+    category: 'GAME',
+    xpReward: 85,
+  },
+  {
+    code: 'QUIZ_RUSH_PRO',
+    name: 'Quiz Rush Pro',
+    description: 'Finish a Quiz Rush round with 80%+ accuracy while prioritizing understanding.',
+    icon: 'Zap',
+    category: 'GAME',
+    xpReward: 85,
+  },
+  {
+    code: 'CONCEPT_MATCHER',
+    name: 'Concept Connector',
+    description: 'Match conceptual pairs in Match the Concepts with 75%+ accuracy.',
+    icon: 'Layers',
+    category: 'GAME',
+    xpReward: 85,
+  },
+  {
+    code: 'BOSS_SLAYER',
+    name: 'Boss Challenger',
+    description: 'Defeat a Boss Battle conceptual challenge with 70%+ accuracy.',
+    icon: 'Swords',
+    category: 'GAME',
+    xpReward: 120,
+  },
 ];
 
 async function main() {

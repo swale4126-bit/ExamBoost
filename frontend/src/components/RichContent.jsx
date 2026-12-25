@@ -1,5 +1,5 @@
 import katex from 'katex';
-import { BookMarked, CheckCircle2, Info, Lightbulb, Sparkles } from 'lucide-react';
+import { AlertTriangle, BookMarked, CheckCircle2, Info, Lightbulb, Sparkles } from 'lucide-react';
 
 function renderMathSegments(str) {
   if (!str) return null;
@@ -95,19 +95,60 @@ export function MathText({ text, className = '' }) {
   );
 }
 
+function detectSectionTone(title = '') {
+  const t = String(title).toLowerCase();
+  if (/(key points|remember|summary|takeaway|quick revision|essential|core)/.test(t)) return 'points';
+  if (/(misconception|pitfall|common error|mistake|trap|caution)/.test(t)) return 'misconception';
+  if (/(example|real-life|application|case|scenario)/.test(t)) return 'application';
+  if (/(relationship|connection|link|inter-)/.test(t)) return 'relationship';
+  return 'default';
+}
+
+const SECTION_CARD_STYLE = {
+  points: {
+    wrap: 'p-4 sm:p-5 rounded-2xl bg-violet-50/80 dark:bg-violet-950/25 border border-violet-200/80 dark:border-violet-900/60',
+    iconCls: 'text-violet-600 dark:text-violet-400',
+    badge: 'bg-gradient-to-b from-violet-600 to-indigo-600',
+  },
+  misconception: {
+    wrap: 'p-4 sm:p-5 rounded-2xl bg-rose-50/80 dark:bg-rose-950/25 border border-rose-200/80 dark:border-rose-900/60',
+    iconCls: 'text-rose-600 dark:text-rose-400',
+    badge: 'bg-gradient-to-b from-rose-500 to-amber-500',
+  },
+  application: {
+    wrap: 'p-4 sm:p-5 rounded-2xl bg-emerald-50/75 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-900/60',
+    iconCls: 'text-emerald-600 dark:text-emerald-400',
+    badge: 'bg-gradient-to-b from-emerald-500 to-teal-600',
+  },
+  relationship: {
+    wrap: 'p-4 sm:p-5 rounded-2xl bg-sky-50/80 dark:bg-sky-950/25 border border-sky-200/80 dark:border-sky-900/60',
+    iconCls: 'text-sky-600 dark:text-sky-400',
+    badge: 'bg-gradient-to-b from-sky-500 to-blue-600',
+  },
+  default: {
+    wrap: '',
+    iconCls: 'text-blue-500',
+    badge: 'bg-gradient-to-b from-blue-600 to-indigo-600',
+  },
+};
+
 export function RevisionBlocksRenderer({ blocks = [] }) {
   if (!Array.isArray(blocks) || blocks.length === 0) return null;
+
+  let currentTone = 'default';
 
   return (
     <div className="space-y-4">
       {blocks.map((block, idx) => {
         if (block.type === 'subheading') {
+          currentTone = detectSectionTone(block.content);
+          const style = SECTION_CARD_STYLE[currentTone];
           return (
             <h3
               key={idx}
-              className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white pt-3 pb-1 border-b border-slate-200/80 dark:border-slate-800 flex items-center gap-2"
+              className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white pt-4 pb-1.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center gap-2.5"
             >
-              <span className="w-1.5 h-5 rounded-full bg-gradient-to-b from-blue-600 to-indigo-600 shrink-0" />
+              <span className={`w-1.5 h-5 rounded-full ${style.badge} shrink-0`} />
               <span>{block.content}</span>
             </h3>
           );
@@ -221,14 +262,16 @@ export function RevisionBlocksRenderer({ blocks = [] }) {
         }
 
         if (block.type === 'list') {
+          const toneStyle = SECTION_CARD_STYLE[currentTone] || SECTION_CARD_STYLE.default;
+          const ListIcon = currentTone === 'misconception' ? AlertTriangle : currentTone === 'application' ? Sparkles : CheckCircle2;
           return (
-            <ul key={idx} className="space-y-2 pl-1">
+            <ul key={idx} className={`space-y-2.5 ${toneStyle.wrap || 'pl-1'}`}>
               {(block.items || []).map((item, lIdx) => (
                 <li
                   key={lIdx}
-                  className="flex items-start gap-2.5 text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed"
+                  className="flex items-start gap-2.5 text-sm sm:text-[15px] text-slate-800 dark:text-slate-100 leading-relaxed"
                 >
-                  <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0 mt-1" />
+                  <ListIcon className={`w-4 h-4 ${toneStyle.iconCls} shrink-0 mt-1`} />
                   <span>{renderMathSegments(item)}</span>
                 </li>
               ))}
@@ -237,8 +280,14 @@ export function RevisionBlocksRenderer({ blocks = [] }) {
         }
 
         // Default paragraph
+        const paraTone = SECTION_CARD_STYLE[currentTone];
         return (
-          <div key={idx} className="text-sm sm:text-[15.5px] text-slate-700 dark:text-slate-200 leading-7">
+          <div
+            key={idx}
+            className={`text-sm sm:text-[15.5px] text-slate-700 dark:text-slate-200 leading-7 ${
+              currentTone !== 'default' ? paraTone.wrap : ''
+            }`}
+          >
             {renderMathSegments(block.content)}
           </div>
         );

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
   BookOpen,
@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquareHeart,
   Moon,
   PlayCircle,
   Search,
@@ -21,31 +22,94 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import GlobalSearchBar from './GlobalSearchBar';
 
 export default function Layout() {
   const { user, logout } = useAuth();
   const { dark, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
+  const location = useLocation();
+  const urlSearch = new URLSearchParams(location.search);
+  const activeUrlMode = urlSearch.get('mode') || '';
+  const activeUrlCourseId = urlSearch.get('courseId') || '';
+
+  const buildCoursesUrl = (mode) => {
+    const qs = new URLSearchParams();
+    if (location.pathname === '/courses' && activeUrlCourseId) {
+      qs.set('courseId', activeUrlCourseId);
+    }
+    if (mode) qs.set('mode', mode);
+    const str = qs.toString();
+    return str ? `/courses?${str}` : '/courses';
+  };
 
   const studentNav = [
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/courses', label: 'My Courses', icon: BookOpen },
-    { to: '/revision', label: 'Revision Notes', icon: BookOpenCheck },
-    { to: '/courses?mode=TOPIC_PRACTICE', label: 'Practice', icon: PlayCircle, exactMatch: false },
-    { to: '/courses?mode=MOCK_EXAM', label: 'Examinations', icon: ClipboardCheck, exactMatch: false },
-    { to: '/arena', label: 'Game Arena', icon: Gamepad2 },
-    { to: '/progress', label: 'Analytics', icon: BarChart3 },
-    { to: '/rewards', label: 'Achievements', icon: Trophy },
+    {
+      to: '/dashboard',
+      label: 'Dashboard',
+      icon: LayoutDashboard,
+      isActive: location.pathname === '/dashboard',
+    },
+    {
+      to: buildCoursesUrl(''),
+      label: 'My Courses',
+      icon: BookOpen,
+      isActive:
+        location.pathname === '/courses' &&
+        activeUrlMode !== 'TOPIC_PRACTICE' &&
+        activeUrlMode !== 'MOCK_EXAM',
+    },
+    {
+      to: '/revision',
+      label: 'Revision Notes',
+      icon: BookOpenCheck,
+      isActive: location.pathname.startsWith('/revision'),
+    },
+    {
+      to: buildCoursesUrl('TOPIC_PRACTICE'),
+      label: 'Practice',
+      icon: PlayCircle,
+      isActive: location.pathname === '/courses' && activeUrlMode === 'TOPIC_PRACTICE',
+    },
+    {
+      to: buildCoursesUrl('MOCK_EXAM'),
+      label: 'Examinations',
+      icon: ClipboardCheck,
+      isActive: location.pathname === '/courses' && activeUrlMode === 'MOCK_EXAM',
+    },
+    {
+      to: '/arena',
+      label: 'Game Arena',
+      icon: Gamepad2,
+      isActive: location.pathname.startsWith('/arena'),
+    },
+    {
+      to: '/progress',
+      label: 'Analytics',
+      icon: BarChart3,
+      isActive: location.pathname.startsWith('/progress'),
+    },
+    {
+      to: '/rewards',
+      label: 'Achievements',
+      icon: Trophy,
+      isActive: location.pathname.startsWith('/rewards'),
+    },
+    {
+      to: '/feedback',
+      label: 'Feedback & Suggestions',
+      icon: MessageSquareHeart,
+      isActive: location.pathname.startsWith('/feedback'),
+    },
   ];
 
   const adminNav = [
-    { to: '/admin', label: 'Admin Console', icon: ShieldCheck },
-    { to: '/dashboard', label: 'Student View', icon: LayoutDashboard },
-    { to: '/courses', label: 'Browse Courses', icon: BookOpen },
-    { to: '/revision', label: 'Revision Notes', icon: BookOpenCheck },
-    { to: '/progress', label: 'Analytics', icon: BarChart3 },
+    { to: '/admin', label: 'Admin Console', icon: ShieldCheck, isActive: location.pathname.startsWith('/admin') },
+    { to: '/dashboard', label: 'Student View', icon: LayoutDashboard, isActive: location.pathname === '/dashboard' },
+    { to: '/courses', label: 'Browse Courses', icon: BookOpen, isActive: location.pathname === '/courses' },
+    { to: '/revision', label: 'Revision Notes', icon: BookOpenCheck, isActive: location.pathname.startsWith('/revision') },
+    { to: '/progress', label: 'Analytics', icon: BarChart3, isActive: location.pathname.startsWith('/progress') },
   ];
 
   const navItems = user?.role === 'ADMIN' ? adminNav : studentNav;
@@ -55,37 +119,34 @@ export default function Layout() {
     navigate('/login');
   }
 
-  function handleSearchSubmit(e) {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/courses?search=${encodeURIComponent(searchQuery.trim())}`);
-      setSearchQuery('');
-    }
-  }
-
   return (
     <div className="min-h-screen flex flex-col md:flex-row bg-[#f2f6ff] dark:bg-slate-950">
-      {/* Mobile Header */}
-      <header className="md:hidden flex items-center justify-between px-4 py-3 bg-[#0c1d52] text-white sticky top-0 z-30">
-        <Link to="/" className="flex items-center gap-2 font-extrabold text-lg">
-          <GraduationCap className="w-6 h-6 text-cyan-400" />
-          <span>ThinkPrep</span>
-        </Link>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={toggleTheme}
-            className="p-2 rounded-xl bg-white/10 text-blue-100"
-            aria-label="Toggle theme"
-          >
-            {dark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
-          </button>
-          <button
-            onClick={() => setMobileOpen((o) => !o)}
-            className="p-2 rounded-xl bg-white/10 text-white"
-            aria-label="Open menu"
-          >
-            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
+      {/* Mobile Header + Functional Mobile Search */}
+      <header className="md:hidden bg-[#0c1d52] text-white sticky top-0 z-30 shadow-md">
+        <div className="flex items-center justify-between px-4 py-3">
+          <Link to="/" className="flex items-center gap-2 font-extrabold text-lg">
+            <GraduationCap className="w-6 h-6 text-cyan-400" />
+            <span>ThinkPrep</span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={toggleTheme}
+              className="p-2 rounded-xl bg-white/10 text-blue-100"
+              aria-label="Toggle theme"
+            >
+              {dark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button
+              onClick={() => setMobileOpen((o) => !o)}
+              className="p-2 rounded-xl bg-white/10 text-white"
+              aria-label="Open menu"
+            >
+              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+        <div className="px-4 pb-3">
+          <GlobalSearchBar mobile />
         </div>
       </header>
 
@@ -119,22 +180,19 @@ export default function Layout() {
               {navItems.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <NavLink
+                  <Link
                     key={item.label}
                     to={item.to}
-                    end={!item.to.includes('?')}
                     onClick={() => setMobileOpen(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                        isActive && !item.to.includes('?')
-                          ? 'bg-gradient-to-r from-blue-600 to-indigo-500 text-white shadow-md shadow-blue-950/50'
-                          : 'text-blue-100/85 hover:bg-white/10 hover:text-white'
-                      }`
-                    }
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                      item.isActive
+                        ? 'bg-gradient-to-r from-blue-600 to-indigo-500 text-white shadow-md shadow-blue-950/50'
+                        : 'text-blue-100/85 hover:bg-white/10 hover:text-white'
+                    }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
                     <span>{item.label}</span>
-                  </NavLink>
+                  </Link>
                 );
               })}
             </nav>
@@ -175,16 +233,7 @@ export default function Layout() {
       {/* Main Content Area + Top Header Bar */}
       <div className="flex-1 md:ml-64 min-h-screen flex flex-col">
         <header className="hidden md:flex items-center justify-between gap-4 px-8 py-3.5 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800 sticky top-0 z-20">
-          <form onSubmit={handleSearchSubmit} className="relative w-full max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search courses, topics..."
-              className="w-full pl-10 pr-4 py-2 rounded-full bg-slate-100 dark:bg-slate-800 text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </form>
+          <GlobalSearchBar />
 
           <div className="flex items-center gap-3">
             {user?.role === 'STUDENT' && (

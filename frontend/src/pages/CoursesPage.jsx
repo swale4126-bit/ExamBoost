@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowLeft,
@@ -19,6 +20,7 @@ import {
   Network,
   Play,
   RotateCcw,
+  Sparkles,
   Target,
   Trophy,
 } from 'lucide-react';
@@ -56,14 +58,21 @@ export default function CoursesPage() {
   const courses = coursesData?.courses || [];
   const selectedCourseId = searchParams.get('courseId') || courses[0]?.id || '';
   const [activeMode, setActiveMode] = useState(searchParams.get('mode') || 'TOPIC_PRACTICE');
-  const [pendingExam, setPendingExam] = useState(null); // { payload, label } for STEP 2: Revision Before Examination
+  const [pendingExam, setPendingExam] = useState(null); // { payload, label, meta } for Revision Before Examination
   const [reviewNoteIdx, setReviewNoteIdx] = useState(0);
+  const prevNavSigRef = useRef(`${searchParams.get('courseId') || ''}|${searchParams.get('mode') || ''}`);
 
   useEffect(() => {
     const modeParam = searchParams.get('mode');
+    const courseParam = searchParams.get('courseId') || '';
+    const sig = `${courseParam}|${modeParam || ''}`;
     if (modeParam && MODES.some((m) => m.id === modeParam)) {
       setActiveMode(modeParam);
     }
+    if (sig !== prevNavSigRef.current && searchParams.get('prepareTopic') !== '1') {
+      setPendingExam(null);
+    }
+    prevNavSigRef.current = sig;
   }, [searchParams]);
 
   const { data: courseDetail } = useQuery({
@@ -174,6 +183,49 @@ export default function CoursesPage() {
     }
   }, [selectedCourseId, chapters.length]);
 
+  // Open exact recommended / searched Topic into "Ready to Practice?" prep screen
+  useEffect(() => {
+    const prepareTopic = searchParams.get('prepareTopic');
+    const topicIdParam = searchParams.get('topicId');
+    const chapterIdParam = searchParams.get('chapterId');
+    if (!topicIdParam || chapters.length === 0) return;
+
+    const matchedCh =
+      chapters.find((c) => c.id === chapterIdParam) ||
+      chapters.find((c) => (c.topics || []).some((t) => t.id === topicIdParam));
+    if (!matchedCh) return;
+
+    setExpandedChapterId(matchedCh.id);
+    const matchedTopic = (matchedCh.topics || []).find((t) => t.id === topicIdParam);
+
+    if (prepareTopic === '1' && matchedTopic) {
+      setActiveMode('TOPIC_PRACTICE');
+      setReviewNoteIdx(0);
+      setPendingExam({
+        payload: {
+          mode: 'TOPIC_PRACTICE',
+          courseId: selectedCourseId,
+          chapterId: matchedCh.id,
+          topicId: matchedTopic.id,
+          questionType,
+          difficulty,
+          limit: Number(limit),
+        },
+        label: matchedTopic.title,
+        meta: {
+          chapterNumber: matchedCh.chapterNumber,
+          chapterTitle: matchedCh.title,
+          topicTitle: matchedTopic.title,
+          qCount: matchedTopic.questionCount ?? matchedTopic.counts?.total ?? 0,
+        },
+      });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      const next = new URLSearchParams(searchParams);
+      next.delete('prepareTopic');
+      setSearchParams(next, { replace: true });
+    }
+  }, [chapters, searchParams, selectedCourseId]);
+
   const startMutation = useMutation({
     mutationFn: (payload) => apiFetch('/exams/start', { method: 'POST', body: payload }),
     onSuccess: (res) => navigate(`/exam/${res.attempt.id}`),
@@ -184,7 +236,7 @@ export default function CoursesPage() {
     setMultiChapterIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
-  function handleLaunch(overridePayload = null, { skipRevisionStep = false, label = null } = {}) {
+  function handleLaunch(overridePayload = null, { skipRevisionStep = false, label = null, meta = null } = {}) {
     setErrorMsg('');
     let finalPayload = overridePayload;
     if (!finalPayload) {
@@ -239,7 +291,9 @@ export default function CoursesPage() {
       setPendingExam({
         payload: finalPayload,
         label: label || MODES.find((m) => m.id === finalPayload.mode)?.label || 'Examination',
+        meta,
       });
+      window.scrollTo({ top: 0, behavior: 'instant' });
       return;
     }
 
@@ -261,6 +315,192 @@ export default function CoursesPage() {
   const courseAccuracy = totalAttemptsInCourse > 0 ? Math.round((totalCorrectInCourse / totalAttemptsInCourse) * 100) : 0;
   const topTip = recData?.recommendations?.[0];
 
+  // Clean, distraction-free Revision & Start Practice/Exam screen when a topic or exam is selected
+  if (pendingExam) {
+    const isTopic = pendingExam.payload.mode === 'TOPIC_PRACTICE';
+    const startBtnLabel = isTopic ? 'Start Practice →' : 'Start Examination →';
+    const notes = preExamQuery.data?.notes || [];
+    const safeIdx = Math.min(reviewNoteIdx, Math.max(0, notes.length - 1));
+    const activeNote = notes[safeIdx];
+
+    return (
+      <div className="max-w-4xl mx-auto space-y-5">
+        {/* Clean Focused Header Card */}
+        <div className="rounded-3xl bg-gradient-to-r from-[#0e1f60] via-[#1b3ca8] to-[#2e5ce6] text-white p-5 sm:p-7 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-blue-100">
+              <button
+                onClick={() => setPendingExam(null)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
+              <span className="truncate">
+                {course?.title}
+                {pendingExam.meta?.chapterNumber ? ` › Ch. ${pendingExam.meta.chapterNumber}` : ''}
+                {pendingExam.meta?.topicTitle ? ` › ${pendingExam.meta.topicTitle}` : ''}
+              </span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+              {isTopic
+                ? pendingExam.meta?.topicTitle || pendingExam.label
+                : `Revise Before ${pendingExam.label}`}
+            </h1>
+            <p className="text-xs sm:text-sm text-blue-100/95">
+              Revise the key notes below first to refresh your memory and remember important concepts before answering.
+            </p>
+          </div>
+
+          <button
+            onClick={() => handleLaunch(pendingExam.payload, { skipRevisionStep: true })}
+            disabled={startMutation.isPending}
+            className="px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-lg shrink-0 transition-all"
+          >
+            <Play className="w-4 h-4 fill-slate-950" />
+            <span>{startMutation.isPending ? 'Starting...' : startBtnLabel}</span>
+          </button>
+        </div>
+
+        {/* Clear Animated Memory Reminder Banner */}
+        {preExamQuery.data?.hasNotes && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: 'easeOut' }}
+            className="rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50/90 to-blue-50 dark:from-amber-950/40 dark:via-slate-900 dark:to-blue-950/40 border-2 border-amber-300/80 dark:border-amber-700/60 p-4 sm:px-5 flex items-center gap-3.5 shadow-sm"
+          >
+            <motion.div
+              animate={{ scale: [1, 1.14, 1] }}
+              transition={{ repeat: Infinity, duration: 2.2, ease: 'easeInOut' }}
+              className="w-10 h-10 rounded-xl bg-amber-400/25 border border-amber-400/50 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0"
+            >
+              <Sparkles className="w-5 h-5" />
+            </motion.div>
+            <div className="min-w-0">
+              <motion.div
+                animate={{ opacity: [0.85, 1, 0.85] }}
+                transition={{ repeat: Infinity, duration: 2.6, ease: 'easeInOut' }}
+                className="text-xs sm:text-sm font-extrabold text-amber-900 dark:text-amber-200"
+              >
+                Quick Memory Reminder: Revise Your Notes Before You Start!
+              </motion.div>
+              <p className="text-xs text-slate-700 dark:text-slate-300 mt-0.5 leading-relaxed">
+                Reading these short revision notes right now helps you recall key definitions, avoid common traps, and remember the topic clearly during {isTopic ? 'practice' : 'the exam'}.
+              </p>
+            </div>
+          </motion.div>
+        )}
+
+        {errorMsg && (
+          <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-sm text-rose-700 dark:text-rose-300 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        {/* Revision Notes Card */}
+        {preExamQuery.isLoading ? (
+          <div className="card-surface p-8 space-y-3 animate-pulse">
+            <div className="h-5 bg-slate-200 dark:bg-slate-800 rounded w-1/3" />
+            <div className="h-40 bg-slate-100 dark:bg-slate-800/60 rounded-2xl" />
+          </div>
+        ) : !preExamQuery.data?.hasNotes ? (
+          <div className="card-surface p-8 text-center space-y-4">
+            <BookOpen className="w-10 h-10 text-blue-500 mx-auto" />
+            <div className="space-y-1">
+              <h2 className="font-bold text-base text-slate-900 dark:text-white">
+                {preExamQuery.data?.scopeTitle || pendingExam.label}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+                Prepared revision notes are not attached to this selection yet. Click below whenever you are ready to begin.
+              </p>
+            </div>
+            <button
+              onClick={() => handleLaunch(pendingExam.payload, { skipRevisionStep: true })}
+              disabled={startMutation.isPending}
+              className="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-sm font-extrabold inline-flex items-center gap-2 shadow-md"
+            >
+              <Play className="w-4 h-4 fill-white" />
+              <span>{startMutation.isPending ? 'Starting...' : startBtnLabel}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="card-surface p-5 sm:p-8 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-blue-600 dark:text-blue-400">
+                  <BookOpenCheck className="w-4 h-4" />
+                  <span>Quick Revision Note</span>
+                  {activeNote?.readingMinutes && (
+                    <span className="text-slate-400 font-semibold">· ~{activeNote.readingMinutes} min read</span>
+                  )}
+                </div>
+                <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
+                  {activeNote?.title}
+                </h2>
+              </div>
+
+              {activeNote && (
+                <button
+                  onClick={() => markNoteReadMutation.mutate(activeNote.id)}
+                  disabled={activeNote.isCompleted || markNoteReadMutation.isPending}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 ${
+                    activeNote.isCompleted
+                      ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+                      : 'border border-emerald-500 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{activeNote.isCompleted ? 'Reviewed ✓' : 'Mark Reviewed'}</span>
+                </button>
+              )}
+            </div>
+
+            {notes.length > 1 && (
+              <div className="flex flex-wrap gap-2">
+                {notes.map((n, idx) => (
+                  <button
+                    key={n.id}
+                    onClick={() => setReviewNoteIdx(idx)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                      idx === safeIdx
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-blue-400'
+                    }`}
+                  >
+                    {n.chapter ? `Ch.${n.chapter.chapterNumber}: ` : ''}
+                    {n.title.slice(0, 40)}
+                    {n.title.length > 40 ? '…' : ''}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <RevisionBlocksRenderer blocks={activeNote?.blocks || []} />
+
+            <div className="pt-5 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <Link
+                to={`/revision/${selectedCourseId}${activeNote ? `?noteId=${activeNote.id}` : ''}`}
+                className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                Open Full Course Revision Book →
+              </Link>
+              <button
+                onClick={() => handleLaunch(pendingExam.payload, { skipRevisionStep: true })}
+                disabled={startMutation.isPending}
+                className="px-7 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-lg"
+              >
+                <Play className="w-4 h-4 fill-white" />
+                <span>{startMutation.isPending ? 'Starting...' : startBtnLabel}</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Course Switcher Pills */}
@@ -272,7 +512,8 @@ export default function CoursesPage() {
               key={c.id}
               onClick={() => {
                 setErrorMsg('');
-                setSearchParams({ courseId: c.id, mode: activeMode });
+                const urlMode = searchParams.get('mode');
+                setSearchParams(urlMode ? { courseId: c.id, mode: urlMode } : { courseId: c.id });
               }}
               className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold border transition-all flex items-center gap-2 ${
                 active
@@ -346,6 +587,7 @@ export default function CoursesPage() {
                   setErrorMsg('');
                   setPendingExam(null);
                   setActiveMode(m.id);
+                  setSearchParams({ courseId: selectedCourseId, mode: m.id }, { replace: true });
                 }}
                 className={`px-4 py-2.5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-2 border transition-all ${
                   active
@@ -365,135 +607,6 @@ export default function CoursesPage() {
           </span>
         )}
       </div>
-
-      {/* STEP 2: REVISION BEFORE EXAMINATION OVERLAY/VIEW */}
-      {pendingExam && (
-        <div className="card-surface p-5 sm:p-7 border-2 border-blue-500/40 space-y-5 shadow-lg">
-          {/* 3-Step Preparation Header */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-              <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                1. Selected ✓
-              </span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-              <span className="px-3 py-1 rounded-full bg-blue-600 text-white">
-                2. Review Relevant Revision Notes
-              </span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-              <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
-                3. Start Examination
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setPendingExam(null)}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold inline-flex items-center gap-1.5"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Change Selection</span>
-              </button>
-              <button
-                onClick={() => handleLaunch(pendingExam.payload, { skipRevisionStep: true })}
-                disabled={startMutation.isPending}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 shadow-md"
-              >
-                <Play className="w-3.5 h-3.5 fill-white" />
-                <span>{startMutation.isPending ? 'Preparing...' : 'Start Examination →'}</span>
-              </button>
-            </div>
-          </div>
-
-          {preExamQuery.isLoading ? (
-            <div className="h-44 rounded-2xl bg-slate-100 dark:bg-slate-800 animate-pulse" />
-          ) : !preExamQuery.data?.hasNotes ? (
-            <div className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-center space-y-2">
-              <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
-              <div className="font-bold text-sm text-slate-900 dark:text-white">
-                {preExamQuery.data?.scopeTitle || pendingExam.label}
-              </div>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Prepared revision notes are not yet available for this specific selection. You can proceed straight into your examination now.
-              </p>
-            </div>
-          ) : (
-            (() => {
-              const notes = preExamQuery.data.notes || [];
-              const safeIdx = Math.min(reviewNoteIdx, notes.length - 1);
-              const activeNote = notes[safeIdx];
-              return (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                        {preExamQuery.data.scopeTitle}
-                      </div>
-                      <h3 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white mt-0.5">
-                        {activeNote?.title}
-                      </h3>
-                    </div>
-                    {activeNote && (
-                      <button
-                        onClick={() => markNoteReadMutation.mutate(activeNote.id)}
-                        disabled={activeNote.isCompleted || markNoteReadMutation.isPending}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 ${
-                          activeNote.isCompleted
-                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                            : 'border border-emerald-500 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50'
-                        }`}
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>{activeNote.isCompleted ? 'Reviewed' : 'Mark Reviewed'}</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {notes.length > 1 && (
-                    <div className="flex flex-wrap gap-1.5 pb-1">
-                      {notes.map((n, idx) => (
-                        <button
-                          key={n.id}
-                          onClick={() => setReviewNoteIdx(idx)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
-                            idx === safeIdx
-                              ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent'
-                              : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                          }`}
-                        >
-                          {n.chapter ? `Ch.${n.chapter.chapterNumber}: ` : ''}
-                          {n.title.slice(0, 42)}
-                          {n.title.length > 42 ? '…' : ''}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  <div className="max-h-[26rem] overflow-y-auto pr-2 rounded-2xl border border-slate-200/70 dark:border-slate-800 p-4 sm:p-5 bg-white dark:bg-slate-900/70">
-                    <RevisionBlocksRenderer blocks={activeNote?.blocks || []} />
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                    <Link
-                      to={`/revision/${selectedCourseId}${activeNote ? `?noteId=${activeNote.id}` : ''}`}
-                      className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
-                    >
-                      Open in Full Revision Book →
-                    </Link>
-                    <button
-                      onClick={() => handleLaunch(pendingExam.payload, { skipRevisionStep: true })}
-                      disabled={startMutation.isPending}
-                      className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 shadow-md"
-                    >
-                      <Play className="w-4 h-4 fill-white" />
-                      <span>Start {pendingExam.label} Now →</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })()
-          )}
-        </div>
-      )}
 
       {errorMsg && (
         <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-sm text-rose-700 dark:text-rose-300 flex items-center gap-2">
@@ -615,14 +728,26 @@ export default function CoursesPage() {
                                 <button
                                   disabled={qCount === 0 || startMutation.isPending}
                                   onClick={() =>
-                                    handleLaunch({
-                                      mode: 'TOPIC_PRACTICE',
-                                      courseId: selectedCourseId,
-                                      topicId: t.id,
-                                      questionType,
-                                      difficulty,
-                                      limit: Number(limit),
-                                    })
+                                    handleLaunch(
+                                      {
+                                        mode: 'TOPIC_PRACTICE',
+                                        courseId: selectedCourseId,
+                                        chapterId: ch.id,
+                                        topicId: t.id,
+                                        questionType,
+                                        difficulty,
+                                        limit: Number(limit),
+                                      },
+                                      {
+                                        label: t.title,
+                                        meta: {
+                                          chapterNumber: ch.chapterNumber,
+                                          chapterTitle: ch.title,
+                                          topicTitle: t.title,
+                                          qCount,
+                                        },
+                                      }
+                                    )
                                   }
                                   className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:opacity-40 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0"
                                 >
@@ -892,47 +1017,74 @@ export default function CoursesPage() {
                 )}
 
                 <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
-                  <div className="font-bold text-xs uppercase text-slate-500">Custom Timed Mock Exam</div>
+                  <div>
+                    <div className="font-bold text-xs uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      Custom Timed Mock Exam
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Configure the exact number of questions per format and total exam duration.
+                    </p>
+                  </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <input
-                      type="number"
-                      min={0}
-                      max={60}
-                      value={mcqCount}
-                      onChange={(e) => setMcqCount(e.target.value)}
-                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      max={40}
-                      value={tfCount}
-                      onChange={(e) => setTfCount(e.target.value)}
-                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      max={30}
-                      value={saCount}
-                      onChange={(e) => setSaCount(e.target.value)}
-                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
-                    />
-                    <input
-                      type="number"
-                      min={5}
-                      max={180}
-                      value={durationMinutes}
-                      onChange={(e) => setDurationMinutes(e.target.value)}
-                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
-                    />
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        MCQs (Questions)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={60}
+                        value={mcqCount}
+                        onChange={(e) => setMcqCount(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        True / False (Qs)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={40}
+                        value={tfCount}
+                        onChange={(e) => setTfCount(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Short Answer (Qs)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={30}
+                        value={saCount}
+                        onChange={(e) => setSaCount(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Duration (Minutes)
+                      </label>
+                      <input
+                        type="number"
+                        min={5}
+                        max={180}
+                        value={durationMinutes}
+                        onChange={(e) => setDurationMinutes(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold"
+                      />
+                    </div>
                   </div>
                   <button
                     onClick={() => handleLaunch()}
                     disabled={startMutation.isPending}
-                    className="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-xs"
+                    className="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-xs inline-flex items-center gap-2"
                   >
-                    Start Custom Mock Exam →
+                    <span>Start Custom Mock Exam ({Number(mcqCount) + Number(tfCount) + Number(saCount)} Qs · {Number(durationMinutes)}m) →</span>
                   </button>
                 </div>
               </div>

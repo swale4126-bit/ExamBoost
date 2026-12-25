@@ -14,6 +14,7 @@ import ProgressPage from './pages/ProgressPage';
 import RewardsPage from './pages/RewardsPage';
 import AdminPage from './pages/AdminPage';
 import RevisionPage from './pages/RevisionPage';
+import FeedbackPage from './pages/FeedbackPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -64,6 +65,7 @@ export default function App() {
                 <Route path="arena" element={<GameArenaPage />} />
                 <Route path="progress" element={<ProgressPage />} />
                 <Route path="rewards" element={<RewardsPage />} />
+                <Route path="feedback" element={<FeedbackPage />} />
                 <Route
                   path="admin"
                   element={

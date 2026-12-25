@@ -142,6 +142,18 @@ export async function evaluateAndAwardAchievements(userId) {
       case 'COMEBACK_LEARNER':
         qualifies = resolvedCount >= 5;
         break;
+      case 'BRAIN_DETECTIVE':
+        qualifies = completedExams.some((e) => e.mode === 'BRAIN_DETECTIVE' && e.percentage >= 70);
+        break;
+      case 'CONCEPT_MATCHER':
+        qualifies = completedExams.some((e) => e.mode === 'MATCH_CONCEPTS' && e.percentage >= 75);
+        break;
+      case 'BOSS_SLAYER':
+        qualifies = completedExams.some((e) => e.mode === 'BOSS_BATTLE' && e.percentage >= 70);
+        break;
+      case 'QUIZ_RUSH_PRO':
+        qualifies = completedExams.some((e) => e.mode === 'QUIZ_RUSH' && e.percentage >= 80);
+        break;
       default:
         break;
     }

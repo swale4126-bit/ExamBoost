@@ -330,18 +330,13 @@ export default function ProgressPage() {
               </div>
               <button
                 onClick={() =>
-                  startPracticeMutation.mutate({
-                    mode: rec.startPracticePayload.mode,
-                    courseId: rec.courseId,
-                    chapterId: rec.chapterId,
-                    topicId: rec.topicId,
-                    limit: rec.suggestedCount,
-                  })
+                  navigate(
+                    `/courses?courseId=${rec.courseId}&chapterId=${rec.chapterId}&topicId=${rec.topicId}&mode=TOPIC_PRACTICE&prepareTopic=1`
+                  )
                 }
-                disabled={startPracticeMutation.isPending}
                 className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
               >
-                <span>Start Recommended Practice ({rec.suggestedCount} Qs)</span>
+                <span>Practice This Topic ({rec.suggestedCount} Qs)</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>

@@ -1,4 +1,6 @@
-import { PrismaClient } from '@prisma/client';
+import prismaClientPkg from '../../node_modules/.prisma/client-v2/index.js';
+
+const { PrismaClient } = prismaClientPkg;
 
 const globalForPrisma = globalThis;
 

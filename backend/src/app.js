@@ -9,6 +9,9 @@ import examsRoutes from './routes/exams.routes.js';
 import analyticsRoutes from './routes/analytics.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import revisionRoutes from './routes/revision.routes.js';
+import gamesRoutes from './routes/games.routes.js';
+import searchRoutes from './routes/search.routes.js';
+import feedbackRoutes from './routes/feedback.routes.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -56,6 +59,9 @@ app.use('/api/exams', examsRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/revision', revisionRoutes);
+app.use('/api/games', gamesRoutes);
+app.use('/api/search', searchRoutes);
+app.use('/api/feedback', feedbackRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'API endpoint not found' });

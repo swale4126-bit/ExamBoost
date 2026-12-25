@@ -179,4 +179,183 @@ describe('ThinkPrep Expansion — Multi-Course, Revision Notes & Admin Student M
     expect(analytics.body.studentEngagement).toBeDefined();
     expect(analytics.body.mostPracticedCourses.length).toBeGreaterThanOrEqual(5);
   });
+
+  it('powers live global search across courses, chapters, topics, revision notes, and questions', async () => {
+    const searchRes = await request(app)
+      .get('/api/search?q=Fallacies')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(searchRes.status).toBe(200);
+    expect(searchRes.body.totalCount).toBeGreaterThan(0);
+    expect(searchRes.body.chapters.length + searchRes.body.topics.length + searchRes.body.questions.length).toBeGreaterThan(0);
+
+    const shortRes = await request(app)
+      .get('/api/search?q=a')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(shortRes.status).toBe(200);
+    expect(shortRes.body.totalCount).toBe(0);
+  });
+
+  it('runs Game Arena catalog and all 4 distinct interactive games (Brain Detective, Quiz Rush, Match Concepts, Boss Battle)', async () => {
+    const logic = courses.find((c) => c.code === 'LOGIC-101');
+    const catalogRes = await request(app)
+      .get(`/api/games/catalog?courseId=${logic.id}`)
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(catalogRes.status).toBe(200);
+    expect(Object.keys(catalogRes.body.availability)).toEqual([
+      'brainDetective',
+      'quizRush',
+      'matchConcepts',
+      'bossBattle',
+    ]);
+    expect(catalogRes.body.availability.brainDetective.available).toBe(true);
+    expect(catalogRes.body.availability.quizRush.available).toBe(true);
+    expect(catalogRes.body.availability.matchConcepts.available).toBe(true);
+    expect(catalogRes.body.availability.bossBattle.available).toBe(true);
+    expect(catalogRes.body.courses.length).toBeGreaterThanOrEqual(5);
+
+    // 1. Brain Detective start -> answer -> finish
+    const bdStart = await request(app)
+      .post('/api/games/brain-detective/start')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ courseId: logic.id });
+    expect(bdStart.status).toBe(201);
+    expect(bdStart.body.attempt.mode).toBe('BRAIN_DETECTIVE');
+    expect(bdStart.body.questions.length).toBeGreaterThanOrEqual(3);
+
+    const firstBdQ = bdStart.body.questions[0];
+    const bdAnsPayload =
+      firstBdQ.questionType === 'TRUE_FALSE'
+        ? { questionId: firstBdQ.questionId, studentBool: true }
+        : { questionId: firstBdQ.questionId, studentOptionId: firstBdQ.options[0].id };
+    const bdAns = await request(app)
+      .post(`/api/games/${bdStart.body.attempt.id}/answer`)
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send(bdAnsPayload);
+    expect(bdAns.status).toBe(200);
+    expect(bdAns.body.evaluation?.explanation).toBeTruthy();
+
+    const bdFinish = await request(app)
+      .post(`/api/games/${bdStart.body.attempt.id}/finish`)
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(bdFinish.status).toBe(200);
+    expect(bdFinish.body.attempt.status).toBe('SUBMITTED');
+
+    // 2. Quiz Rush start (5 Qs) -> answer -> finish
+    const qrStart = await request(app)
+      .post('/api/games/quiz-rush/start')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ courseId: logic.id, limit: 5 });
+    expect(qrStart.status).toBe(201);
+    expect(qrStart.body.attempt.mode).toBe('QUIZ_RUSH');
+    expect(qrStart.body.questions.length).toBe(5);
+    const qrFinish = await request(app)
+      .post(`/api/games/${qrStart.body.attempt.id}/finish`)
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(qrFinish.status).toBe(200);
+
+    // 3. Match the Concepts start -> verify verified academic pairs -> check rounds
+    const mcStart = await request(app)
+      .post('/api/games/match-concepts/start')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ courseId: logic.id });
+    expect(mcStart.status).toBe(201);
+    expect(mcStart.body.attempt.mode).toBe('MATCH_CONCEPTS');
+    expect(mcStart.body.rounds.length).toBeGreaterThanOrEqual(1);
+
+    for (const r of mcStart.body.rounds) {
+      const checkRes = await request(app)
+        .post(`/api/games/match-concepts/${mcStart.body.attempt.id}/check-round`)
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({
+          roundIndex: r.roundIndex,
+          submissions: r.leftCards.map((c) => ({ leftId: c.id, rightId: c.id })),
+          mistakesCount: 0,
+        });
+      expect(checkRes.status).toBe(200);
+      expect(checkRes.body.roundResult.explanations.length).toBe(r.leftCards.length);
+    }
+
+    // 4. Boss Battle Level 1 start -> finish, Level 4 locked initially
+    const bbLocked = await request(app)
+      .post('/api/games/boss-battle/start')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ courseId: logic.id, level: 4 });
+    expect(bbLocked.status).toBe(403);
+
+    const bbStart = await request(app)
+      .post('/api/games/boss-battle/start')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ courseId: logic.id, level: 1 });
+    expect(bbStart.status).toBe(201);
+    expect(bbStart.body.attempt.mode).toBe('BOSS_BATTLE');
+    const bbFinish = await request(app)
+      .post(`/api/games/${bbStart.body.attempt.id}/finish`)
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(bbFinish.status).toBe(200);
+  });
+
+  it('handles Amharic & English Student Feedback submissions, RBAC isolation, Admin filtering, private notes, and replies', async () => {
+    const amharicComment = 'በThinkPrep የክለሳ ማስታወሻዎች እና በጥያቄ ማብራሪያዎች በጣም ደስተኛ ነኝ። More Economics examples please!';
+    const submitRes = await request(app)
+      .post('/api/feedback')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({
+        rating: 5,
+        category: 'IMPROVEMENT',
+        likedMost: 'ዝርዝር ማብራሪያዎችን እና Game Arenaን በጣም ወድጄዋለሁ።',
+        improvements: 'የኢኮኖሚክስ ምዕራፍ 3 ማስታወሻ ቢሰፋ።',
+        issuesFaced: 'ምንም ችግር አላጋጠመኝም።',
+        featureRequest: 'Offline revision PDF download',
+        freeComment: amharicComment,
+        contactEmail: `feedback-${uniqueTag}@example.edu.et`,
+      });
+    expect(submitRes.status).toBe(201);
+    expect(submitRes.body.message).toBe('አስተያየትዎን ስላጋሩን እናመሰግናለን!');
+    expect(submitRes.body.feedback.freeComment).toBe(amharicComment);
+    expect(submitRes.body.feedback.adminNotes).toBeUndefined();
+    const feedbackId = submitRes.body.feedback.id;
+
+    // Student cannot read Admin feedback endpoints
+    const forbidden = await request(app)
+      .get('/api/admin/feedback')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(forbidden.status).toBe(403);
+
+    // Admin sees total submissions, avg rating, student name/email, and verbatim Amharic text
+    const adminList = await request(app)
+      .get(`/api/admin/feedback?search=${encodeURIComponent('ኢኮኖሚክስ')}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminList.status).toBe(200);
+    expect(adminList.body.summary.totalSubmissions).toBeGreaterThanOrEqual(1);
+    expect(adminList.body.summary.averageRating).toBeGreaterThan(0);
+    const match = adminList.body.items.find((f) => f.id === feedbackId);
+    expect(match).toBeDefined();
+    expect(match.freeComment).toBe(amharicComment);
+    expect(match.studentEmail).toBe(`feedback-${uniqueTag}@example.edu.et`);
+
+    // Admin marks In Progress, adds private notes & Amharic/English reply
+    const adminReplyText = 'እናመሰግናለን! የኢኮኖሚክስ ክለሳ ማስታወሻዎችን በቅርቡ እናሻሽላለን።';
+    const patchRes = await request(app)
+      .patch(`/api/admin/feedback/${feedbackId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        status: 'IN_PROGRESS',
+        adminNotes: 'Private internal note: expand Ch.3 Economics revision.',
+        adminReply: adminReplyText,
+      });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.feedback.status).toBe('IN_PROGRESS');
+    expect(patchRes.body.feedback.adminReply).toBe(adminReplyText);
+
+    // Student sees admin reply & status in own history, while private adminNotes stay hidden
+    const myRes = await request(app)
+      .get('/api/feedback/my')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(myRes.status).toBe(200);
+    const myItem = myRes.body.items.find((i) => i.id === feedbackId);
+    expect(myItem).toBeDefined();
+    expect(myItem.status).toBe('IN_PROGRESS');
+    expect(myItem.adminReply).toBe(adminReplyText);
+    expect(myItem.adminNotes).toBeUndefined();
+  });
 });

@@ -317,10 +317,14 @@ export default function DashboardPage() {
             ) : (
               <div className="space-y-2.5">
                 {weakList.map((w) => (
-                  <div key={w.topicId} className="space-y-1">
+                  <Link
+                    key={w.topicId}
+                    to={`/courses?courseId=${w.courseId}&chapterId=${w.chapterId}&topicId=${w.topicId}&mode=TOPIC_PRACTICE&prepareTopic=1`}
+                    className="block space-y-1 p-2 -mx-2 rounded-xl hover:bg-rose-50/70 dark:hover:bg-rose-950/30 transition-colors"
+                  >
                     <div className="flex justify-between text-[11px] font-semibold">
-                      <span className="truncate max-w-[150px]">{w.topicTitle}</span>
-                      <span>{w.currentAccuracy ?? 0}%</span>
+                      <span className="truncate max-w-[160px] text-slate-800 dark:text-slate-100">{w.topicTitle}</span>
+                      <span className="text-rose-600 font-bold">{w.currentAccuracy ?? 0}%</span>
                     </div>
                     <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                       <div
@@ -328,17 +332,26 @@ export default function DashboardPage() {
                         style={{ width: `${w.currentAccuracy ?? 0}%` }}
                       />
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             )}
           </div>
-          <Link
-            to="/progress"
-            className="mt-4 text-center text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
-          >
-            Practice Now →
-          </Link>
+          {weakList[0] ? (
+            <Link
+              to={`/courses?courseId=${weakList[0].courseId}&chapterId=${weakList[0].chapterId}&topicId=${weakList[0].topicId}&mode=TOPIC_PRACTICE&prepareTopic=1`}
+              className="mt-4 text-center text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+            >
+              Practice Weakest Topic →
+            </Link>
+          ) : (
+            <Link
+              to="/courses"
+              className="mt-4 text-center text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+            >
+              Browse Topics →
+            </Link>
+          )}
         </div>
 
         {/* Recommended Practice */}
@@ -363,18 +376,13 @@ export default function DashboardPage() {
           {topRec && (
             <button
               onClick={() =>
-                startSessionMutation.mutate({
-                  mode: topRec.startPracticePayload.mode,
-                  courseId: topRec.courseId,
-                  chapterId: topRec.chapterId,
-                  topicId: topRec.topicId,
-                  limit: topRec.suggestedCount,
-                })
+                navigate(
+                  `/courses?courseId=${topRec.courseId}&chapterId=${topRec.chapterId}&topicId=${topRec.topicId}&mode=TOPIC_PRACTICE&prepareTopic=1`
+                )
               }
-              disabled={startSessionMutation.isPending}
               className="mt-4 w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white font-bold text-xs"
             >
-              Start Practice ({topRec.suggestedCount} Qs) →
+              Practice This Topic →
             </button>
           )}
         </div>

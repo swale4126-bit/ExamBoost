@@ -18,6 +18,7 @@ import {
   Eye,
   FileSpreadsheet,
   FolderTree,
+  MessageSquareHeart,
   Plus,
   Settings,
   ShieldCheck,
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react';
 import { API_BASE, apiFetch, getStoredToken } from '../lib/api';
 import AdminStudentsTab from '../components/AdminStudentsTab';
+import AdminFeedbackTab from '../components/AdminFeedbackTab';
 
 export default function AdminPage() {
   const queryClient = useQueryClient();
@@ -269,6 +271,7 @@ export default function AdminPage() {
         {[
           { id: 'overview', label: 'Analytics Overview', icon: BookOpen },
           { id: 'students', label: 'Students & Activity', icon: Users },
+          { id: 'feedback', label: 'Feedback & Suggestions', icon: MessageSquareHeart },
           { id: 'courses', label: 'Courses, Chapters & Topics', icon: FolderTree },
           { id: 'questions', label: 'Question Bank', icon: Edit3 },
           { id: 'import', label: 'Bulk Import & Export', icon: FileSpreadsheet },
@@ -395,6 +398,9 @@ export default function AdminPage() {
 
       {/* TAB: STUDENTS & ACTIVITY MONITORING */}
       {tab === 'students' && <AdminStudentsTab />}
+
+      {/* TAB: FEEDBACK & SUGGESTIONS MANAGEMENT */}
+      {tab === 'feedback' && <AdminFeedbackTab />}
 
       {/* TAB 2: DYNAMIC COURSES, CHAPTERS, TOPICS */}
       {tab === 'courses' && (

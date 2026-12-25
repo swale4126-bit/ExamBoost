@@ -415,6 +415,10 @@ export async function importExpandedCoursesAndRevision(prisma, coursesByCode, ad
     if (!course) continue;
 
     const existingRevCount = await prisma.revisionNote.count({ where: { courseId: course.id } });
+    // Remove accidental duplicate overview slug if present
+    await prisma.revisionNote.deleteMany({
+      where: { courseId: course.id, slug: 'ch4-chapter-4-overview-learning-objectives-2' },
+    });
     if (existingRevCount >= notes.length) {
       console.log(`${courseCode} already has ${existingRevCount} revision notes. Skipping revision import.`);
       continue;

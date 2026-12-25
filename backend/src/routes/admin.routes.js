@@ -13,6 +13,7 @@ import {
   listStudentsForAdmin,
   toggleStudentAccountStatus,
 } from '../services/adminStudents.service.js';
+import { listFeedbackForAdmin, updateFeedbackByAdmin } from '../services/feedback.service.js';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
@@ -1037,6 +1038,39 @@ router.get('/students/:id/export', async (req, res, next) => {
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.send(buffer);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ---------- Student Feedback & Suggestions Management ----------
+router.get('/feedback', async (req, res, next) => {
+  try {
+    const data = await listFeedbackForAdmin({
+      search: req.query.search || '',
+      status: req.query.status || '',
+      category: req.query.category || '',
+      rating: req.query.rating || '',
+      page: req.query.page || 1,
+      pageSize: req.query.pageSize || 20,
+    });
+    res.json(data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/feedback/:id', async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        status: z.enum(['NEW', 'REVIEWED', 'IN_PROGRESS', 'RESOLVED']).optional(),
+        adminNotes: z.string().max(4000).nullable().optional(),
+        adminReply: z.string().max(4000).nullable().optional(),
+      })
+      .parse(req.body);
+    const feedback = await updateFeedbackByAdmin(req.params.id, req.user.id, body);
+    res.json({ feedback });
   } catch (err) {
     next(err);
   }

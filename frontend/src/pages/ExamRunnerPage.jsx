@@ -12,7 +12,9 @@ import {
   Flag,
   GraduationCap,
   Heart,
+  HelpCircle,
   Lightbulb,
+  ListChecks,
   Send,
   Sparkles,
   Trophy,
@@ -374,14 +376,41 @@ export default function ExamRunnerPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-5">
+            <div className="hidden md:flex items-center gap-2.5 text-xs bg-white/10 px-3.5 py-2 rounded-xl border border-white/15">
+              <div className="text-center px-2">
+                <div className="font-extrabold text-sm leading-none">{questions.length}</div>
+                <div className="text-[10px] text-blue-200 mt-0.5">Total Qs</div>
+              </div>
+              <div className="w-px h-6 bg-white/20" />
+              <div className="text-center px-2">
+                <div className="font-extrabold text-sm text-emerald-300 leading-none">{answeredCount}</div>
+                <div className="text-[10px] text-blue-200 mt-0.5">Answered</div>
+              </div>
+              <div className="w-px h-6 bg-white/20" />
+              <div className="text-center px-2">
+                <div className="font-extrabold text-sm text-slate-200 leading-none">{questions.length - answeredCount}</div>
+                <div className="text-[10px] text-blue-200 mt-0.5">Unanswered</div>
+              </div>
+              <div className="w-px h-6 bg-white/20" />
+              <div className="text-center px-2">
+                <div className="font-extrabold text-sm text-amber-300 leading-none">{flaggedCount}</div>
+                <div className="text-[10px] text-blue-200 mt-0.5">Flagged</div>
+              </div>
+              <div className="w-px h-6 bg-white/20" />
+              <div className="text-center px-2">
+                <div className="font-extrabold text-sm text-cyan-300 leading-none">{completionPct}%</div>
+                <div className="text-[10px] text-blue-200 mt-0.5">Progress</div>
+              </div>
+            </div>
+
             {remainingSec !== null && !isCompleted && (
               <div className="text-right">
                 <div className="font-mono text-xl sm:text-2xl font-extrabold text-amber-300 flex items-center gap-2">
                   <Clock className="w-5 h-5" />
                   <span>{formatSeconds(remainingSec)}</span>
                 </div>
-                <div className="text-[10px] uppercase tracking-wider text-blue-200">Time Remaining</div>
+                <div className="text-[10px] uppercase tracking-wider text-blue-200">Remaining Time</div>
               </div>
             )}
             <div className="hidden sm:flex items-center gap-2 pl-4 border-l border-white/15">
@@ -866,54 +895,106 @@ export default function ExamRunnerPage() {
           </div>
         )}
 
-        {/* Right Column (3 cols): Timer/Progress Card (Mockup 4) OR Question Navigator (Mockup 5) */}
+        {/* Right Column (3 cols): Clear Exam Status & Question Navigator */}
         <aside className="lg:col-span-3 space-y-4">
-          {!isFormalExam && (
+          {isFormalExam ? (
+            <div className="card-surface p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                  <ListChecks className="w-4 h-4 text-blue-600" />
+                  <span>Exam Progress</span>
+                </span>
+                <span className="text-xs font-extrabold text-blue-600 dark:text-blue-400">{completionPct}% Complete</span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-blue-600 to-emerald-500 transition-all"
+                  style={{ width: `${completionPct}%` }}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+                  <div className="text-[10px] font-bold uppercase text-slate-400">Total Questions</div>
+                  <div className="font-extrabold text-base text-slate-900 dark:text-white">{questions.length}</div>
+                  <div className="text-[10px] text-slate-500">All exam items</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30">
+                  <div className="text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400">Answered</div>
+                  <div className="font-extrabold text-base text-emerald-700 dark:text-emerald-300">{answeredCount}</div>
+                  <div className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80">Saved answers</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+                  <div className="text-[10px] font-bold uppercase text-slate-500">Unanswered</div>
+                  <div className="font-extrabold text-base text-slate-700 dark:text-slate-200">
+                    {questions.length - answeredCount}
+                  </div>
+                  <div className="text-[10px] text-slate-500">Still to answer</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30">
+                  <div className="text-[10px] font-bold uppercase text-amber-600 dark:text-amber-400">Flagged</div>
+                  <div className="font-extrabold text-base text-amber-700 dark:text-amber-300">{flaggedCount}</div>
+                  <div className="text-[10px] text-amber-600/80 dark:text-amber-400/80">Marked for review</div>
+                </div>
+              </div>
+            </div>
+          ) : (
             <div className="card-surface p-5 text-center space-y-3">
               {remainingSec !== null && !isCompleted ? (
                 <>
                   <div className="text-2xl font-mono font-extrabold text-blue-600 dark:text-blue-400 flex items-center justify-center gap-1.5">
                     <Clock className="w-5 h-5" /> {formatSeconds(remainingSec)}
                   </div>
-                  <div className="text-xs text-slate-500">Time Remaining</div>
+                  <div className="text-xs text-slate-500">Remaining Time</div>
                 </>
               ) : (
                 <>
                   <CircularRing value={completionPct} size={92} stroke={9} label="Progress" />
                   <div className="text-xs text-slate-500">
-                    {answeredCount} of {questions.length} answered
+                    {answeredCount} of {questions.length} answered ({questions.length - answeredCount} remaining)
                   </div>
                 </>
               )}
             </div>
           )}
 
-          {/* Question Navigator Grid (Mockup 5) */}
+          {/* Question Navigator Grid */}
           <div className="card-surface p-4 space-y-3.5">
             <div className="flex items-center justify-between">
-              <h2 className="font-bold text-sm text-slate-900 dark:text-white">Question Navigator</h2>
-              <span className="text-xs font-bold text-slate-500">
+              <div>
+                <h2 className="font-bold text-sm text-slate-900 dark:text-white">Question Navigator</h2>
+                <p className="text-[10px] text-slate-500">Click any number to jump to that question</p>
+              </div>
+              <span className="text-xs font-extrabold text-slate-600 dark:text-slate-300">
                 {answeredCount}/{questions.length}
               </span>
             </div>
 
-            <div className="flex flex-wrap gap-2 text-[10px] text-slate-500 font-semibold">
-              <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-blue-600 inline-block" /> Current
+            <div className="grid grid-cols-2 gap-1.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded border-2 border-blue-600 bg-white dark:bg-slate-900 inline-block shrink-0" />
+                <span>Current</span>
               </span>
-              <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> Answered
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded bg-emerald-500 inline-block shrink-0" />
+                <span>Answered</span>
               </span>
-              <span className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" /> Flagged
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded bg-slate-300 dark:bg-slate-600 inline-block shrink-0" />
+                <span>Unanswered</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded bg-amber-400 inline-block shrink-0" />
+                <span>Flagged</span>
               </span>
             </div>
 
             <div className="grid grid-cols-5 gap-2">
               {questions.map((q, idx) => {
-                let cls = 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+                let cls = 'bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200';
+                let stateLabel = 'Unanswered';
                 if (idx === currentIndex) {
-                  cls = 'bg-white dark:bg-slate-900 text-blue-600 border-2 border-blue-600 font-extrabold';
+                  cls = 'bg-white dark:bg-slate-900 text-blue-600 border-2 border-blue-600 font-extrabold ring-2 ring-blue-500/20';
+                  stateLabel = 'Current question';
                 } else if (isCompleted) {
                   cls =
                     q.isCorrect === true
@@ -921,14 +1002,18 @@ export default function ExamRunnerPage() {
                       : q.isCorrect === false
                       ? 'bg-rose-500 text-white'
                       : 'bg-amber-400 text-slate-900';
+                  stateLabel = q.isCorrect === true ? 'Correct' : q.isCorrect === false ? 'Incorrect' : 'Flagged / Reviewed';
                 } else if (q.isFlagged) {
                   cls = 'bg-amber-400 text-slate-900';
+                  stateLabel = 'Flagged for review';
                 } else if (q.isAnswered) {
                   cls = 'bg-emerald-500 text-white';
+                  stateLabel = 'Answered';
                 }
                 return (
                   <button
                     key={q.questionId}
+                    title={`Question ${idx + 1}: ${stateLabel}`}
                     onClick={() => setCurrentIndex(idx)}
                     className={`h-9 rounded-xl text-xs font-bold transition-all ${cls}`}
                   >
@@ -940,9 +1025,9 @@ export default function ExamRunnerPage() {
 
             <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 text-xs font-semibold flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <Flag className="w-3.5 h-3.5" /> Flagged Questions
+                <Flag className="w-3.5 h-3.5" /> Flagged for Review
               </span>
-              <span>{flaggedCount}</span>
+              <span className="font-extrabold">{flaggedCount}</span>
             </div>
 
             {!isCompleted && (
